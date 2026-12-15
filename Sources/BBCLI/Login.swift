@@ -107,12 +107,17 @@ func performLogin(state: CLIState) async throws {
     state.session = session
 
     func makeConfiguration(deviceId: String?) -> APIClientConfiguration {
-        APIClientConfiguration(
+        let effectiveRefreshToken: String? = {
+            if !refreshToken.isEmpty { return refreshToken }
+            if let saved = session.authToken?.refreshToken, !saved.isEmpty { return saved }
+            return nil
+        }()
+        return APIClientConfiguration(
             region: region,
             brand: brand,
             username: username,
             password: password,
-            refreshToken: refreshToken.isEmpty ? nil : refreshToken,
+            refreshToken: effectiveRefreshToken,
             pin: pin,
             accountId: UUID(),
             logSink: logSink,
@@ -207,7 +212,7 @@ func handleMFA(client: any APIClientProtocol, error: APIError, state: CLIState) 
     }
 
     if code != rawCode {
-        print("Note: Cleaned input from '\\(rawCode)' to '\\(code)'")
+        print("Note: Cleaned input from '\(rawCode)' to '\(code)'")
     }
 
     print("Verifying MFA code...")

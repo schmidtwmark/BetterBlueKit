@@ -219,7 +219,9 @@ public enum SurroundViewDecoder {
         let (cameraWidth, cameraHeight) = (imageSize[2], imageSize[3])
         let (topDownWidth, topDownHeight) = (imageSize[4], imageSize[5])
 
-        guard totalWidth > 0, totalHeight > 0, cameraWidth > 0, topDownWidth > 0,
+        guard totalWidth > 0, totalHeight > 0,
+              cameraWidth > 0, cameraHeight > 0,
+              topDownWidth > 0, topDownHeight > 0,
               totalWidth > topDownWidth,
               (totalWidth - topDownWidth) % cameraWidth == 0 else {
             return wholeFrame

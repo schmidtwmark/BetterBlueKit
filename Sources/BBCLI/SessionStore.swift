@@ -125,17 +125,25 @@ enum SessionStore {
 
             let data = try JSONEncoder().encode(sessions)
 
-            // `createFile` applies the attributes atomically for a new
-            // file; an existing one keeps the mode it was created with.
-            if manager.fileExists(atPath: file.path) {
-                try data.write(to: file, options: .atomic)
-                try? manager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
-            } else {
-                manager.createFile(
-                    atPath: file.path,
-                    contents: data,
-                    attributes: [.posixPermissions: 0o600]
+            // Write to a sibling temp file created directly with mode 0o600
+            // and atomically rename into place so credentials are never
+            // momentarily world-readable via default umask.
+            let tempFile = directory.appendingPathComponent(".sessions.\(UUID().uuidString).tmp")
+            guard manager.createFile(
+                atPath: tempFile.path,
+                contents: data,
+                attributes: [.posixPermissions: 0o600]
+            ) else {
+                throw NSError(
+                    domain: NSPOSIXErrorDomain,
+                    code: Int(EIO),
+                    userInfo: [NSLocalizedDescriptionKey: "Failed to create temporary session file"]
                 )
+            }
+            if rename(tempFile.path, file.path) != 0 {
+                let err = errno
+                try? manager.removeItem(at: tempFile)
+                throw NSError(domain: NSPOSIXErrorDomain, code: Int(err))
             }
         } catch {
             // Never fatal: a CLI that can't cache its session should still

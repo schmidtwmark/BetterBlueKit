@@ -20,18 +20,13 @@ extension APIClientBase {
         // as a typed, user-facing error instead of "HTTP 400: bad request".
         try checkCCSPResponseForErrors(data: data)
 
-        if httpResponse.statusCode == 401 {
-            throw APIError.invalidCredentials(
-                "Authentication expired: \(responseBody ?? "Unknown error")",
-                apiName: apiName
-            )
-        }
-
-        if httpResponse.statusCode == 502 {
-            throw APIError.serverError(
-                "Server error (502): \(responseBody ?? "Unknown error")",
-                apiName: apiName
-            )
+        if httpResponse.statusCode == 401 || httpResponse.statusCode == 502 {
+            let detail = SensitiveDataRedactor.redactErrorText(responseBody) ?? "Unknown error"
+            let safeDetail = String(detail.prefix(500))
+            if httpResponse.statusCode == 401 {
+                throw APIError.invalidCredentials("Authentication expired: \(safeDetail)", apiName: apiName)
+            }
+            throw APIError.serverError("Server error (502): \(safeDetail)", apiName: apiName)
         }
 
         if httpResponse.statusCode >= 400 {
@@ -53,11 +48,12 @@ extension APIClientBase {
     /// the European Hyundai/Kia API.
     func checkCCSPResponseForErrors(data: Data) throws {
         guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              json["retCode"] as? String == "F",
-              let resCode = json["resCode"] as? String else {
+              json["retCode"] as? String == "F" else {
             return
         }
         let resMsg = (json["resMsg"] as? String) ?? "Unknown error"
+        let numericCode = extractNumber(from: json["resCode"]).map { (code: Int) in String(code) }
+        let resCode = (json["resCode"] as? String) ?? numericCode ?? "no error code"
 
         switch resCode {
         case "7501": // "Key not authorized" / token expired

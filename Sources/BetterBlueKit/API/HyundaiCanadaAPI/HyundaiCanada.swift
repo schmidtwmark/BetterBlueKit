@@ -11,33 +11,24 @@ extension HyundaiCanadaAPIClient {
 
     // MARK: - Headers
 
-    /// The one header identity this client uses — hyundai_kia_connect_api's
-    /// `KiaUvoApiCA.API_HEADERS`, which sends `from: SPA` on every request
-    /// (login, status, and commands alike), plus a browser User-Agent and
-    /// the stable per-account `deviceid` (the backend recognizes the
-    /// install by it and skips the OTP challenge — BetterBlue#95).
+    /// Clean mobile-app header profile matching hyundai_kia_connect_api's
+    /// `_CA_APP_HEADERS` (myHyundai CA 2.0.47, PR #1543 / kia_uvo#2054):
+    /// `from: SPA` + `okhttp/4.12.0` + stable per-account `deviceid` (which
+    /// lets the backend recognize the install and skip OTP — BetterBlue#95),
+    /// with no web-portal `Origin`/`Referer`/`Sec-Fetch-*` headers.
     /// Cookies are NOT set manually: URLSession's shared cookie storage
-    /// carries whatever Cloudflare mints, like `requests.Session` does
-    /// for the Python reference.
+    /// carries whatever Cloudflare mints.
     func headers() -> [String: String] {
         [
+            "User-Agent": Self.userAgent,
+            "Accept-Encoding": "gzip, deflate",
+            "Content-Type": "application/json;charset=UTF-8",
+            "from": "SPA",
+            "offset": timezoneOffsetHeader,
+            "language": "0",
             "client_id": clientId,
             "client_secret": clientSecret,
-            "deviceid": deviceId,
-            "from": "SPA",
-            "language": "0",
-            "offset": timezoneOffsetHeader,
-            "User-Agent": Self.userAgent,
-            "Content-Type": "application/json;charset=UTF-8",
-            "Accept": "application/json, text/plain, */*",
-            "Accept-Language": "en-CA,en-US;q=0.8,en;q=0.5,fr;q=0.3",
-            "Origin": "https://\(apiHost)",
-            "Referer": "https://\(apiHost)/login",
-            "Sec-Fetch-Dest": "empty",
-            "Sec-Fetch-Mode": "cors",
-            "Sec-Fetch-Site": "same-origin",
-            "Pragma": "no-cache",
-            "Cache-Control": "no-cache"
+            "deviceid": deviceId
         ]
     }
 
@@ -59,19 +50,15 @@ extension HyundaiCanadaAPIClient {
         return result
     }
 
-    /// Headers for the "remote function" family (`fndmcr`, the SVM
-    /// endpoints): the standard set (already `from: SPA`) with the
-    /// `/remote/` referer the web portal presents on these calls. Kept
-    /// separate because the family historically rejected any other
-    /// identity with errorCode 6459.
+    /// Headers for the "remote function" family (`fndmcr`, SVM).
+    /// On Hyundai Canada's app profile (`_CA_APP_HEADERS`), upstream does not
+    /// attach the Kia web-portal `Referer: /remote/` header.
     func remoteFunctionHeaders(
         authToken: AuthToken,
         vehicleId: String,
         pAuth: String
     ) -> [String: String] {
-        var result = authorizedHeaders(authToken: authToken, vehicleId: vehicleId, pAuth: pAuth)
-        result["Referer"] = "https://\(apiHost)/remote/"
-        return result
+        authorizedHeaders(authToken: authToken, vehicleId: vehicleId, pAuth: pAuth)
     }
 
     // MARK: - Shared Response Parser
@@ -91,12 +78,15 @@ extension HyundaiCanadaAPIClient {
             )
         }
 
-        if isCanadaResponseSuccess(responseHeader["responseCode"]) {
+        let error = json["error"] as? [String: Any]
+        let errorCode = canadaErrorCode(in: json)
+
+        if isCanadaResponseSuccess(responseHeader["responseCode"]), errorCode == nil {
             return json
         }
 
-        let error = json["error"] as? [String: Any]
-        let errorDesc = (error?["errorDesc"] as? String) ?? "Unknown Canada API error: \(json)"
+        let errorDesc = (error?["errorDesc"] as? String)
+            ?? "Unknown Canada API error (code: \(errorCode ?? "unknown"))"
 
         // Classify by errorCode first — upstream's documented map. The
         // description text is localized (this API serves French too), so
@@ -108,8 +98,6 @@ extension HyundaiCanadaAPIClient {
         // a generic "could not be processed" message the substring fallback
         // can't see; unmapped, the app never re-logged in (Nov 2026 reports).
         let credentialCodes: Set<String> = ["7402", "7403", "7404", "7406", "7549", "7602", "7606"]
-        let errorCode = (error?["errorCode"] as? String)
-            ?? extractNumber(from: error?["errorCode"]).map { (code: Int) in String(code) }
         if errorCode == "6533" {
             throw APIError.concurrentRequest(errorDesc, apiName: apiName)
         }
@@ -126,6 +114,16 @@ extension HyundaiCanadaAPIClient {
         }
 
         throw APIError.logError("Canada \(context) failed: \(errorDesc)", apiName: apiName)
+    }
+
+    func canadaErrorCode(in json: [String: Any]) -> String? {
+        let error = json["error"] as? [String: Any]
+        guard let code = (error?["errorCode"] as? String)
+            ?? extractNumber(from: error?["errorCode"]).map({ (code: Int) in String(code) }),
+            !code.isEmpty, Int(code) != 0 else {
+            return nil
+        }
+        return code
     }
 
     /// Hyundai Canada's `responseCode` is `0` on success and `1` on

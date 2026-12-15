@@ -1140,6 +1140,7 @@ struct HyJSONFormatTests {
         #expect(vehicleStatus.evStatus?.pluggedIn == true)
         #expect(vehicleStatus.evStatus?.charging == true)
         #expect(vehicleStatus.evStatus?.plugType == .acCharger)
+        #expect(vehicleStatus.evStatus?.knownPlugType == .acCharger)
         #expect(vehicleStatus.engineOn == true)
     }
 
@@ -1182,10 +1183,182 @@ struct HyJSONFormatTests {
         #expect(vehicleStatus.evStatus?.evRange.range == Distance(length: 277.0, units: .kilometers))
         #expect(vehicleStatus.evStatus?.targetSocAC == 100)
         #expect(vehicleStatus.evStatus?.targetSocDC == 80)
-        #expect(vehicleStatus.evStatus?.currentTargetSOC == 100)
+        // CCS2 reports a fastened cable without distinguishing AC vs DC, so
+        // `pluggedIn` is true while `knownPlugType` and `currentTargetSOC` are nil.
+        #expect(vehicleStatus.evStatus?.currentTargetSOC == nil)
         #expect(vehicleStatus.evStatus?.pluggedIn == true)
         #expect(vehicleStatus.evStatus?.charging == true)
-        #expect(vehicleStatus.evStatus?.plugType == .acCharger)
+        #expect(vehicleStatus.evStatus?.knownPlugType == nil)
+        #expect(vehicleStatus.gasRange == nil)
         #expect(vehicleStatus.engineOn == true)
+    }
+
+    @Test("CCS2 PHEV parses gasRange from FuelLevel/DTE.ICE and prefers DTE.EV for evRange (BetterBlue#139)")
+    @MainActor func testHyClientParsingCCS2PHEV() throws {
+        let json = """
+        {
+          "resMsg": {
+            "lastUpdateTime": "1765275700000",
+            "state": {
+              "Vehicle": {
+                "DrivingReady": 0,
+                "Electronics": { "Battery": { "Level": 85 } },
+                "Drivetrain": {
+                  "Odometer": 12345.0,
+                  "FuelSystem": {
+                    "FuelLevel": 100,
+                    "LowFuelWarning": 0,
+                    "DTE": { "EV": 0, "ICE": 551, "Total": 551, "Unit": 1 }
+                  }
+                },
+                "Green": {
+                  "BatteryManagement": { "BatteryRemain": { "Ratio": 15 } },
+                  "ChargingInformation": {
+                    "Charging": { "RemainTime": 0 },
+                    "ConnectorFastening": { "State": 0 },
+                    "TargetSoC": { "Standard": 100, "Quick": 100 }
+                  }
+                }
+              }
+            }
+          }
+        }
+        """
+        let config = APIClientConfiguration(
+            region: .europe,
+            brand: .hyundai,
+            username: "test@example.com",
+            password: "password123",
+            pin: "0000",
+            accountId: UUID(),
+            deviceId: UUID().uuidString
+        )
+        let client = HyundaiEuropeAPIClient(configuration: config)
+        let phev = Vehicle(
+            vin: "TESTPHEV000000001",
+            regId: "REGPHEV",
+            model: "Tucson PHEV",
+            accountId: config.accountId,
+            fuelType: .phev,
+            generation: 2,
+            odometer: Distance(length: 0, units: .kilometers),
+            marketOptions: .hyundaiEurope(ccs2Supported: true)
+        )
+
+        let status = try client.parseVehicleStatusResponse(Data(json.utf8), nil, for: phev)
+        let gas = try #require(status.gasRange)
+        #expect(gas.percentage == 100)
+        #expect(gas.range == Distance(length: 551, units: .kilometers))
+
+        let ev = try #require(status.evStatus)
+        #expect(ev.evRange.percentage == 15)
+        #expect(ev.evRange.range == Distance(length: 0, units: .kilometers))
+    }
+
+    @Test("CCS2 ICE parses gasRange from FuelLevel and DTE.Total")
+    @MainActor func testHyClientParsingCCS2ICE() throws {
+        let json = """
+        {
+          "resMsg": {
+            "lastUpdateTime": "1765275700000",
+            "state": {
+              "Vehicle": {
+                "Drivetrain": {
+                  "Odometer": 5000.0,
+                  "FuelSystem": {
+                    "FuelLevel": 72,
+                    "DTE": { "Total": 620, "Unit": 1 }
+                  }
+                }
+              }
+            }
+          }
+        }
+        """
+        let config = APIClientConfiguration(
+            region: .europe,
+            brand: .hyundai,
+            username: "test@example.com",
+            password: "password123",
+            pin: "0000",
+            accountId: UUID(),
+            deviceId: UUID().uuidString
+        )
+        let client = HyundaiEuropeAPIClient(configuration: config)
+        let gasCar = Vehicle(
+            vin: "TESTICE0000000001",
+            regId: "REGICE",
+            model: "Tucson",
+            accountId: config.accountId,
+            fuelType: .gas,
+            generation: 2,
+            odometer: Distance(length: 0, units: .kilometers),
+            marketOptions: .hyundaiEurope(ccs2Supported: true)
+        )
+
+        let status = try client.parseVehicleStatusResponse(Data(json.utf8), nil, for: gasCar)
+        let gas = try #require(status.gasRange)
+        #expect(gas.percentage == 72)
+        #expect(gas.range == Distance(length: 620, units: .kilometers))
+        #expect(status.evStatus == nil)
+    }
+
+    @Test("Legacy EU PHEV parses both gasRange and evStatus")
+    @MainActor func testHyClientParsingLegacyPHEV() throws {
+        let json = """
+        {
+          "resMsg": {
+            "vehicleStatusInfo": {
+              "vehicleStatus": {
+                "time": "20261209100000",
+                "fuelLevel": 80,
+                "dte": { "value": 450, "unit": 1 },
+                "evStatus": {
+                  "batteryStatus": 60,
+                  "batteryCharge": false,
+                  "batteryPlugin": 0,
+                  "drvDistance": [
+                    {
+                      "rangeByFuel": {
+                        "evModeRange": { "value": 32, "unit": 1 },
+                        "gasModeRange": { "value": 480, "unit": 1 }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+        """
+        let config = APIClientConfiguration(
+            region: .europe,
+            brand: .hyundai,
+            username: "test@example.com",
+            password: "password123",
+            pin: "0000",
+            accountId: UUID(),
+            deviceId: UUID().uuidString
+        )
+        let client = HyundaiEuropeAPIClient(configuration: config)
+        let phev = Vehicle(
+            vin: "TESTLPHEV00000001",
+            regId: "REGLPHEV",
+            model: "Tucson PHEV",
+            accountId: config.accountId,
+            fuelType: .phev,
+            generation: 2,
+            odometer: Distance(length: 0, units: .kilometers),
+            marketOptions: .hyundaiEurope(ccs2Supported: false)
+        )
+
+        let status = try client.parseVehicleStatusResponse(Data(json.utf8), nil, for: phev)
+        let gas = try #require(status.gasRange)
+        #expect(gas.percentage == 80)
+        #expect(gas.range == Distance(length: 480, units: .kilometers))
+
+        let ev = try #require(status.evStatus)
+        #expect(ev.evRange.percentage == 60)
+        #expect(ev.evRange.range == Distance(length: 32, units: .kilometers))
     }
 }

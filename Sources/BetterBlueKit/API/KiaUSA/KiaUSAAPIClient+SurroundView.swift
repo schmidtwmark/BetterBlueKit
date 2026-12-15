@@ -182,6 +182,7 @@ extension KiaUSAAPIClient {
 
         var index: [String: [String: Any]] = [:]
         var captures: [SurroundViewCapture] = []
+        let existingCache = surroundViewCacheByVIN[vehicle.vin] ?? [:]
 
         for entry in entries {
             guard let svmId = entry["svmId"], !(svmId is NSNull) else {
@@ -195,7 +196,7 @@ extension KiaUSAAPIClient {
             // A capture never changes once uploaded, so imagery already
             // fetched this session is reused rather than re-downloaded.
             captures.append(
-                surroundViewCache[providerID]
+                existingCache[providerID]
                     ?? SurroundViewCaptureParser.metadata(
                         from: entry,
                         vin: vehicle.vin,
@@ -205,11 +206,11 @@ extension KiaUSAAPIClient {
             )
         }
 
-        surroundViewIndex = index
+        surroundViewIndexByVIN[vehicle.vin] = index
         // Replace rather than merge, so a capture the owner deleted stops
         // being held in memory. This bounds the cache to whatever the
         // gallery currently lists — Kia retains ten.
-        surroundViewCache = surroundViewCache.filter { index[$0.key] != nil }
+        surroundViewCacheByVIN[vehicle.vin] = existingCache.filter { index[$0.key] != nil }
 
         captures.sort { ($0.capturedAt ?? .distantPast) > ($1.capturedAt ?? .distantPast) }
 
@@ -238,13 +239,13 @@ extension KiaUSAAPIClient {
         authToken: AuthToken
     ) async throws -> SurroundViewCapture {
         guard !capture.isLoaded, let providerID = capture.providerID else { return capture }
-        if let cached = surroundViewCache[providerID] { return cached }
+        if let cached = surroundViewCacheByVIN[vehicle.vin]?[providerID] { return cached }
 
         // Send the id back with the TYPE the server used — `inquire`
         // reports a JSON number, and the portal echoes `a.svmId`
         // untouched. `providerID` is its string form, only ever a
         // dictionary key; stringifying it on the wire risks a rejection.
-        let indexEntry = surroundViewIndex[providerID]
+        let indexEntry = surroundViewIndexByVIN[vehicle.vin]?[providerID]
         let detail = try await fetchSurroundViewDetail(
             svmId: indexEntry?["svmId"] ?? providerID,
             for: vehicle,
@@ -275,7 +276,7 @@ extension KiaUSAAPIClient {
             )
         }
 
-        surroundViewCache[providerID] = loaded
+        surroundViewCacheByVIN[vehicle.vin, default: [:]][providerID] = loaded
         return loaded
     }
 

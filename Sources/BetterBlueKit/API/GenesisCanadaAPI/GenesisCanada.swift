@@ -97,7 +97,8 @@ extension GenesisCanadaAPIClient {
             return json
         }
 
-        let errorDesc = (error?["errorDesc"] as? String) ?? "Unknown Canada API error: \(json)"
+        let errorDesc = (error?["errorDesc"] as? String)
+            ?? "Unknown Canada API error (code: \(errorCode ?? "unknown"))"
 
         // Classify by errorCode first — upstream's documented map. The
         // description text is localized (this API serves French too), so

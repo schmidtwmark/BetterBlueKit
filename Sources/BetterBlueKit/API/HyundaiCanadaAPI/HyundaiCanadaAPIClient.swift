@@ -17,19 +17,12 @@ public final class HyundaiCanadaAPIClient: APIClientBase, APIClientProtocol {
     let clientId = "HATAHSPACA0232141ED9722C67715A0B"
     let clientSecret = "CLISCR01AHSPA"
 
-    // One identity, matching hyundai_kia_connect_api's KiaUvoApiCA:
-    // `from: SPA` with a browser User-Agent on every request — upstream's
-    // API_HEADERS carry `from: SPA` for login, status, and commands alike,
-    // and the "remote function" family (`fndmcr`, SVM) outright rejects
-    // any other identity with errorCode 6459. The web-portal/native-app
-    // variant picker and the manual `__cf_bm` cookie dance this client
-    // used to carry are gone — URLSession's shared cookie storage already
-    // accumulates whatever Cloudflare sets, the same way `requests.Session`
-    // does for the Python reference, and hard-requiring the cookie was
-    // itself a failure mode (#35).
-    static let userAgent =
-        "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 "
-        + "(KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36"
+    // Clean mobile-app profile matching hyundai_kia_connect_api's `_CA_APP_HEADERS`
+    // (myHyundai CA 2.0.47 HACCRequestHeader, PR #1543 / kia_uvo#2054).
+    // Sending web-portal headers (`Chrome`, `Origin`, `Referer: /remote/`, `Sec-Fetch-*`)
+    // alongside `from: SPA` mismatches the app channel expected by Hyundai Canada
+    // endpoints like `evc/setsoc` (BetterBlue#113).
+    static let userAgent = "okhttp/4.12.0"
 
     /// Stable per-account device ID. Hyundai Canada's anti-fraud
     /// challenge fires every time a "new device" logs in — using a
@@ -147,7 +140,7 @@ public final class HyundaiCanadaAPIClient: APIClientBase, APIClientProtocol {
         cached: Bool
     ) async throws -> VehicleStatus {
         let statusEndpoint = cached ? "lstvhclsts" : "rltmvhclsts"
-        let (primaryData, _, _) = try await performJSONRequest(
+        var (statusData, _, _) = try await performJSONRequest(
             url: "\(apiBaseURL)/\(statusEndpoint)",
             method: .POST,
             headers: authorizedHeaders(authToken: authToken, vehicleId: vehicle.regId),
@@ -155,32 +148,39 @@ public final class HyundaiCanadaAPIClient: APIClientBase, APIClientProtocol {
             vin: vehicle.vin
         )
 
-        // Neither status endpoint carries the odometer; upstream reads it
-        // from the next-service call. Fold it into the payload before the
-        // location gate runs so "has the car moved" can see it.
-        let serviceOdometer = await fetchNextServiceOdometer(vehicle: vehicle, authToken: authToken)
-        let statusData = injectOdometer(serviceOdometer, into: primaryData)
-        let finalData = await injectLocationCoordinates(into: statusData, vehicle: vehicle, authToken: authToken)
-
+        // Validate the primary status payload before injecting supplemental
+        // odometer/location fields: `rltmvhclsts` can return `responseCode: 0`
+        // with no `result.status`, and injecting an odometer onto that hollow
+        // envelope would otherwise mask the failure and skip the `lstvhclsts`
+        // fallback (BetterBlue#132).
         do {
-            return try parseCanadaVehicleStatusResponse(finalData, for: vehicle)
+            _ = try parseCanadaVehicleStatusResponse(statusData, for: vehicle)
         } catch {
             BBLogger.debug(.api, "HyundaiCanada: parsing status payload failed: \(error)")
+            if let apiError = error as? APIError,
+               apiError.errorType == .invalidCredentials || apiError.errorType == .concurrentRequest {
+                throw apiError
+            }
             if cached { throw error }
             // The forced (rltmvhclsts) payload didn't parse — fall back
             // to the server cache rather than failing the refresh.
-            let (cachedData, _, _) = try await performJSONRequest(
+            (statusData, _, _) = try await performJSONRequest(
                 url: "\(apiBaseURL)/lstvhclsts",
                 method: .POST,
                 headers: authorizedHeaders(authToken: authToken, vehicleId: vehicle.regId),
                 requestType: .fetchVehicleStatus,
                 vin: vehicle.vin
             )
-            return try parseCanadaVehicleStatusResponse(
-                injectOdometer(serviceOdometer, into: cachedData),
-                for: vehicle
-            )
+            _ = try parseCanadaVehicleStatusResponse(statusData, for: vehicle)
         }
+
+        // Neither status endpoint carries the odometer; upstream reads it
+        // from the next-service call. Fold it into the payload before the
+        // location gate runs so "has the car moved" can see it.
+        let serviceOdometer = await fetchNextServiceOdometer(vehicle: vehicle, authToken: authToken)
+        statusData = injectOdometer(serviceOdometer, into: statusData)
+        let finalData = await injectLocationCoordinates(into: statusData, vehicle: vehicle, authToken: authToken)
+        return try parseCanadaVehicleStatusResponse(finalData, for: vehicle)
     }
 
     /// Injects `fndmcr` coordinates into the status payload, but only
@@ -340,6 +340,12 @@ public final class HyundaiCanadaAPIClient: APIClientBase, APIClientProtocol {
                 )
                 return
             } catch {
+                if let apiError = error as? APIError,
+                   apiError.errorType == .invalidPin
+                    || apiError.errorType == .invalidCredentials
+                    || apiError.errorType == .concurrentRequest {
+                    throw apiError
+                }
                 try await sendCommandRequest(
                     for: vehicle,
                     command: command,
@@ -367,15 +373,7 @@ public final class HyundaiCanadaAPIClient: APIClientBase, APIClientProtocol {
         authCode: String,
         useRemoteControl: Bool
     ) async throws {
-        // `evc/setsoc` takes the remote-function identity (`from: SPA`)
-        // like the rest of the `fndmcr`/SVM family — upstream sets it
-        // explicitly for this call.
-        let headers: [String: String]
-        if case .setTargetSOC = command {
-            headers = remoteFunctionHeaders(authToken: authToken, vehicleId: vehicle.regId, pAuth: authCode)
-        } else {
-            headers = authorizedHeaders(authToken: authToken, vehicleId: vehicle.regId, pAuth: authCode)
-        }
+        let headers = authorizedHeaders(authToken: authToken, vehicleId: vehicle.regId, pAuth: authCode)
 
         let (data, _, _) = try await performJSONRequest(
             url: "\(apiBaseURL)/\(commandPath(for: command, vehicle: vehicle))",

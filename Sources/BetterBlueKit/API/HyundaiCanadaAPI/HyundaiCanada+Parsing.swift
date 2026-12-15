@@ -82,14 +82,12 @@ extension HyundaiCanadaAPIClient {
 
     package func parseCanadaVehicleStatusResponse(_ data: Data, for vehicle: Vehicle) throws -> VehicleStatus {
         let json = try parseCanadaResponse(data, context: "status")
-        guard let result = json["result"] as? [String: Any] else {
+        guard let result = json["result"] as? [String: Any],
+              let statusData = result["status"] as? [String: Any]
+                ?? result["vehicleStatus"] as? [String: Any],
+              !statusData.isEmpty else {
             throw APIError.logError("Invalid Canada status response", apiName: apiName)
         }
-
-        let statusData =
-            result["status"] as? [String: Any] ??
-            result["vehicleStatus"] as? [String: Any] ??
-            [:]
 
         let vehicleData = result["vehicle"] as? [String: Any] ?? [:]
 

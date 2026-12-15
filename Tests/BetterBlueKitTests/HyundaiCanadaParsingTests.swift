@@ -313,4 +313,26 @@ struct HyundaiCanadaParsingTests {
         let statusData = Data(#"{"responseHeader": {"responseCode": 0}, "result": {"status": {"fuelLevel": 60}}}"#.utf8)
         #expect(makeClient().injectOdometer(nil, into: statusData) == statusData)
     }
+
+    @Test("Empty status envelope throws so rltmvhclsts can fall back to lstvhclsts (BetterBlue#132)", arguments: [
+        #"{"responseHeader": {"responseCode": 0, "responseDesc": "Success"}}"#,
+        #"{"responseHeader": {"responseCode": 0}, "result": {}}"#,
+        #"{"responseHeader": {"responseCode": 0}, "result": {"status": {}}}"#
+    ])
+    @MainActor func testEmptyStatusEnvelopeThrows(raw: String) {
+        let client = makeClient()
+        let vehicle = makeVehicle(fuelType: .electric)
+        #expect(throws: APIError.self) {
+            _ = try client.parseCanadaVehicleStatusResponse(Data(raw.utf8), for: vehicle)
+        }
+    }
+
+    @Test("Climate status parses numeric airCtrlOn and airCtrl flags")
+    @MainActor func testNumericAirCtrlFlags() throws {
+        let client = makeClient()
+        let vehicle = makeVehicle(fuelType: .electric)
+        let data = Data(#"{"responseHeader": {"responseCode": 0}, "result": {"status": {"airCtrlOn": 1, "doorLock": true}}}"#.utf8)
+        let status = try client.parseCanadaVehicleStatusResponse(data, for: vehicle)
+        #expect(status.climateStatus.airControlOn == true)
+    }
 }

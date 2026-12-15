@@ -32,18 +32,26 @@ public final class KiaUSAAPIClient: APIClientBase, APIClientProtocol {
     }
 
     // Device ID is a simple uppercase UUID (matches Python: str(uuid.uuid4()).upper())
-    // Use persisted device ID from configuration if available, so the server recognizes
-    // the same device across re-authentications and the rmToken remains valid.
-    let deviceId: String
+    // Read dynamically from configuration so registerDevice() updates take effect,
+    // falling back to a per-client UUID when configuration.deviceId is nil.
+    private let fallbackDeviceId: String
+    var deviceId: String {
+        configuration.deviceId ?? fallbackDeviceId
+    }
+
+    // RFC 4122 DNS namespace UUID: 6ba7b810-9dad-11d1-80b4-00c04fd430c8
+    private static let dnsNamespaceUUID = UUID(uuid: (
+        0x6b, 0xa7, 0xb8, 0x10, 0x9d, 0xad, 0x11, 0xd1,
+        0x80, 0xb4, 0x00, 0xc0, 0x4f, 0xd4, 0x30, 0xc8
+    ))
 
     // Client UUID is a UUID5 hash of device_id using DNS namespace
     var clientUUID: String {
-        let namespaceUUID = UUID(uuidString: "6ba7b810-9dad-11d1-80b4-00c04fd430c8")!
-        return generateUUID5(namespace: namespaceUUID, name: deviceId).uuidString.lowercased()
+        generateUUID5(namespace: Self.dnsNamespaceUUID, name: deviceId).uuidString.lowercased()
     }
 
     public override init(configuration: APIClientConfiguration, urlSession: URLSession = .shared) {
-        self.deviceId = configuration.deviceId ?? UUID().uuidString.uppercased()
+        self.fallbackDeviceId = configuration.deviceId ?? UUID().uuidString.uppercased()
         super.init(configuration: configuration, urlSession: urlSession)
     }
 
@@ -107,7 +115,7 @@ public final class KiaUSAAPIClient: APIClientBase, APIClientProtocol {
     }
 
     func loginWithMFA(sid: String?, rmToken: String?) async throws -> AuthToken {
-        BBLogger.info(.auth, "KiaUSA: Attempting login for \(username)")
+        BBLogger.info(.auth, "KiaUSA: Attempting login")
 
         var loginHeaders = headers()
         if let token = rmToken {
@@ -182,11 +190,11 @@ public final class KiaUSAAPIClient: APIClientBase, APIClientProtocol {
         let responseHeaders = extractResponseHeaders(from: response)
         guard let rmToken = responseHeaders["rmToken"] ?? responseHeaders["rmtoken"] ?? responseHeaders["RmToken"],
               let sessionId = responseHeaders["sid"] ?? responseHeaders["Sid"] ?? responseHeaders["SID"] else {
-            BBLogger.warning(.mfa, "KiaUSA verifyOTP response headers: \(responseHeaders)")
+            BBLogger.warning(.mfa, "KiaUSA verifyOTP response missing rmToken/sid headers (keys: \(responseHeaders.keys.sorted()))")
             throw APIError.logError("Verify OTP response missing tokens", apiName: apiName)
         }
 
-        BBLogger.info(.mfa, "KiaUSA OTP verified - rmToken: \(rmToken.prefix(10))..., sid: \(sessionId)")
+        BBLogger.info(.mfa, "KiaUSA OTP verified successfully")
         return (rmToken, sessionId)
     }
 
@@ -233,7 +241,7 @@ public final class KiaUSAAPIClient: APIClientBase, APIClientProtocol {
         // freshly-refreshed snapshot.
         if !cached {
             let now = Date()
-            if let last = lastRealTimeRefresh, now.timeIntervalSince(last) < Self.realTimeRefreshCooldown {
+            if let last = lastRealTimeRefreshByVIN[vehicle.vin], now.timeIntervalSince(last) < Self.realTimeRefreshCooldown {
                 BBLogger.debug(
                     .api,
                     "KiaUSA: skipping rems/rvs (last real-time refresh \(Int(now.timeIntervalSince(last)))s ago)"
@@ -241,7 +249,7 @@ public final class KiaUSAAPIClient: APIClientBase, APIClientProtocol {
             } else if try await triggerRealTimeStatusRefresh(for: vehicle, authToken: authToken) {
                 // Stamp only successful modem polls — a failed/throttled one
                 // should be retried on the next poll, not cooled down.
-                lastRealTimeRefresh = Date()
+                lastRealTimeRefreshByVIN[vehicle.vin] = Date()
             }
         }
 
@@ -279,25 +287,15 @@ public final class KiaUSAAPIClient: APIClientBase, APIClientProtocol {
         return try parseVehicleStatusResponse(data, for: vehicle)
     }
 
-    /// When the last SUCCESSFUL `rems/rvs` modem poll completed.
-    private var lastRealTimeRefresh: Date?
+    /// When the last SUCCESSFUL `rems/rvs` modem poll completed, per VIN.
+    private var lastRealTimeRefreshByVIN: [String: Date] = [:]
 
     /// Surround-view captures already assembled this session, keyed by
-    /// `svmId`.
-    ///
-    /// Lives here rather than in the `+SurroundView` extension only
-    /// because Swift extensions cannot hold stored properties. See
-    /// `fetchSurroundViewCaptures` for why it exists: a capture is
-    /// immutable once the vehicle has uploaded it, and its imagery is
-    /// ~280 KB of base64 behind its own request.
-    var surroundViewCache: [String: SurroundViewCapture] = [:]
+    /// VIN then `svmId`.
+    var surroundViewCacheByVIN: [String: [String: SurroundViewCapture]] = [:]
 
-    /// The last `lbs/svm/inquire` listing, keyed by `svmId`.
-    ///
-    /// Kept so a capture loaded on demand can still be merged onto the
-    /// metadata the index reported, exactly as an eager fetch does.
-    /// Metadata only — no imagery — so it costs a few small dictionaries.
-    var surroundViewIndex: [String: [String: Any]] = [:]
+    /// The last `lbs/svm/inquire` listing, keyed by VIN then `svmId`.
+    var surroundViewIndexByVIN: [String: [String: [String: Any]]] = [:]
 
     public func sendCommand(for vehicle: Vehicle, command: VehicleCommand, authToken: AuthToken) async throws {
         try ensureSupported(command)

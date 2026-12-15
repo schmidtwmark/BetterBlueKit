@@ -20,9 +20,10 @@ public enum SensitiveDataRedactor {
             // `pAuth`; only the `Pauth` header spelling was covered.
             "pAuth",
             "TransactionId", "Cookie", "__cf_bm", "otpKey", "otpValidationKey",
-            // EU OneApp/CCI token set (login + token-refresh bodies)
+            // EU OneApp/CCI token set (login + token-refresh bodies + PIN controlToken)
             "exchangeableAccessToken", "exchangeableRefreshToken",
-            "nonCcsToken", "nonCcsRefreshToken", "idToken", "ccsAccessToken"
+            "nonCcsToken", "nonCcsRefreshToken", "idToken", "ccsAccessToken",
+            "controlToken"
         ].joined(separator: "|")
 
         // `userAccount` / `otpEmail` are the Canada MFA bodies' spellings
@@ -51,18 +52,18 @@ public enum SensitiveDataRedactor {
         ].joined(separator: "|")
 
         return [
-            // Passwords, PINs, and one-time codes (otpNo is the code the
-            // user types into the MFA prompt — never include it in a report)
-            (#""(password|pin|PIN|otpNo)"\s*:\s*"[^"]*""#,
+            // Passwords, PINs, and one-time codes (otpNo/otp are codes the
+            // user types into the MFA prompt — never include them in a report)
+            (#""(password|pin|PIN|blueLinkServicePin|otpNo|otp)"\s*:\s*"(?:[^"\\]|\\.)*""#,
              "\"$1\":\"[REDACTED]\""),
-            // Bearer tokens
-            (#"Bearer\s+[A-Za-z0-9._-]+"#,
+            // Bearer tokens (case-insensitive, including base64 +, /, =, escaped \/)
+            (#"(?i:\bBearer)\s+(?:[A-Za-z0-9._~+/-]|\\/)+=*"#,
              "Bearer [REDACTED]"),
-            // Form-encoded credentials — the EU IDPConnect signin POSTs
-            // application/x-www-form-urlencoded, which the JSON rules
-            // never match. Case-sensitive, so `encryptedPassword=true`
+            // Form-encoded credentials — the EU IDPConnect signin and legacy
+            // refresh grant POST application/x-www-form-urlencoded, which the
+            // JSON rules never match. Case-sensitive, so `encryptedPassword=true`
             // (a flag, not a secret) is left alone.
-            (#"(?:^|(?<=&))(password|username)=[^&]*"#,
+            (#"(?:^|(?<=[?&]))(password|username|refresh_token|client_secret)=[^&]*"#,
              "$1=[REDACTED]"),
             // OAuth authorization codes riding in a URL query (the EU CCI
             // token exchange puts the signin code in `?code=…`).
@@ -71,6 +72,16 @@ public enum SensitiveDataRedactor {
             // Token/secret fields (handles escaped quotes)
             (#""(\#(tokenKeys))"\s*:\s*"(?:[^"\\]|\\.)*""#,
              "\"$1\":\"[REDACTED]\""),
+            // In embedded JSON, an inner escape starts with two backslashes.
+            // Consume that escape as a unit so a trailing backslash cannot swallow the closing quote.
+            (#"(\\"(?:\#(tokenKeys)|password|pin|PIN|blueLinkServicePin|otpNo|otp|client_secret)\\"\s*:\s*\\")(?:[^"\\]|\\/|\\{2}(?:[^"\\]|\\["/\\]))*(\\")"#,
+             "$1[REDACTED]$2"),
+            // Service errors can echo credentials in plain text or in a JSON string.
+            (#"\b(\#(tokenKeys)|client_secret)\s*(?:=|:(?!\s*expired\s*(?:[";}]|$)))\s*(?:"(?:[^"\\]|\\.)*"|'[^']*'|[^\s"'\\&,;]+)"#,
+             "$1=[REDACTED]"),
+            // Raw JWTs echoed in errors or text
+            (#"\beyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+"#,
+             "[REDACTED]"),
             // Latitude/longitude coordinates. Two spellings are accepted:
             // the bare keys, and any camelCase key ENDING in one of them —
             // the surround-view payload reports position as
@@ -95,8 +106,17 @@ public enum SensitiveDataRedactor {
             // Email addresses in JSON fields (keep first char + TLD). The
             // key is group 1, so the kept pieces are $2 and $3 (it used to
             // read $3/$4, which printed "user@example.com" as ".com***@***").
-            (#""(\#(emailKeys))"\s*:\s*"([^"@])[^"@]*@[^".]*(\.[^"]+)""#,
+            // Anchor the TLD to the last dot so multi-label domains like
+            // `user@mail.company.com` don't expose `company.com`.
+            (#""(\#(emailKeys))"\s*:\s*"([^"@])[^"@]*@[^"]*(\.[^."]+)""#,
              "\"$1\":\"$2***@***$3\""),
+            // Non-email usernames/emails still stored under emailKeys (e.g.
+            // phone numbers or bare login IDs). Excludes already-masked `***`.
+            (#""(username|loginId)"\s*:\s*"(?!\S\*\*\*@\*\*\*)[^"]+""#,
+             "\"$1\":\"[REDACTED]\""),
+            // Standalone quoted email strings (e.g. Canada MFA `emailList` arrays)
+            (#""([A-Za-z0-9._%+-])[A-Za-z0-9._%+-]*@[A-Za-z0-9.-]*(\.[A-Za-z]{2,})""#,
+             "\"$1***@***$2\""),
             // Emails embedded in URL paths
             (#"(\/)[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"#,
              "$1[EMAIL_REDACTED]"),
@@ -149,6 +169,10 @@ public enum SensitiveDataRedactor {
             )
         }
         return redacted
+    }
+
+    static func redactErrorText(_ text: String?) -> String? {
+        redact(elideOversizedValues(text))
     }
 
     /// Replaces JSON string values longer than `threshold` with a note
@@ -221,14 +245,24 @@ public enum SensitiveDataRedactor {
             "cookie", "set-cookie", "__cf_bm", "transactionid",
             "password", "pin", "bluelinkservicepin",
             "clientsecret", "client_secret", "secretkey",
+            // Kia USA live session & MFA headers
+            "sid", "otpkey", "xid",
+            // PII / user & vehicle registration headers
+            "username", "loginid", "userid", "registrationid",
+            "vinkey", "vehicleid",
             // The EU CCI signin answers with a 302 whose Location query
             // carries the live OAuth authorization code.
             "location"
         ]
 
+        let vinHeaderKeys: Set<String> = ["vin", "appcloud-vin"]
+        let deviceHeaderKeys: Set<String> = [
+            "deviceid", "clientuuid", "ccsp-device-id", "client-device-id"
+        ]
+
         var redactedHeaders = headers
 
-        for (key, _) in headers {
+        for (key, value) in headers {
             let lowerKey = key.lowercased()
 
             // Authorization headers get special treatment (keep "Bearer" prefix)
@@ -242,6 +276,22 @@ public enum SensitiveDataRedactor {
             // Check for substring matches (auth, token, pauth, etc.)
             else if lowerKey.contains("auth") || lowerKey.contains("token") {
                 redactedHeaders[key] = "[REDACTED]"
+            }
+            // Partially mask VIN headers (first 3 + last 4) to match body rules
+            else if vinHeaderKeys.contains(lowerKey) {
+                if value.count == 17 {
+                    redactedHeaders[key] = "\(value.prefix(3))**********\(value.suffix(4))"
+                } else {
+                    redactedHeaders[key] = "[REDACTED]"
+                }
+            }
+            // Partially mask device ID headers (first 8 + last 4) so rotation stays visible
+            else if deviceHeaderKeys.contains(lowerKey) {
+                if value.count >= 12 {
+                    redactedHeaders[key] = "\(value.prefix(8))…\(value.suffix(4))"
+                } else {
+                    redactedHeaders[key] = "[REDACTED]"
+                }
             }
         }
 

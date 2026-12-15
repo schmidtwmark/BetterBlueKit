@@ -67,8 +67,8 @@ extension HyundaiCanadaAPIClient {
         let batteryStatus: Double = extractNumber(from: evStatusData["batteryStatus"]) ?? 0
         let chargeTimeMinutes = parseChargeTimeMinutes(from: evStatusData)
         let batteryPlugin: Int = extractNumber(from: evStatusData["batteryPlugin"]) ?? 0
-        let charging = evStatusData["batteryCharge"] as? Bool ?? false
-        let chargeSpeed = parseChargeSpeed(from: evStatusData)
+        let charging = parseBoolOrInt(evStatusData["batteryCharge"]) ?? false
+        let chargeSpeed = charging ? max(0, parseChargeSpeed(from: evStatusData)) : 0
         let range = parseCanadaEVRange(from: evStatusData) ?? Distance(length: 0, units: .kilometers)
         let (targetSocAC, targetSocDC) = parseTargetSOCs(from: evStatusData)
 
@@ -87,9 +87,25 @@ extension HyundaiCanadaAPIClient {
         from statusData: [String: Any],
         vehicle: Vehicle
     ) -> VehicleStatus.FuelRange? {
-        guard vehicle.fuelType == .gas,
+        guard vehicle.fuelType != .electric,
               let fuelLevel: Double = extractNumber(from: statusData["fuelLevel"]) else {
             return nil
+        }
+
+        // For PHEVs, prefer gas-only `gasModeRange` inside `evStatus.drvDistance`
+        // so we don't conflate combined EV+gas range with gas-only range.
+        if let evStatus = statusData["evStatus"] as? [String: Any],
+           let drvDistance = evStatus["drvDistance"] as? [[String: Any]] {
+            for entry in drvDistance {
+                let rangeByFuel = entry["rangeByFuel"] as? [String: Any] ?? [:]
+                if let gasModeRange = rangeByFuel["gasModeRange"] as? [String: Any],
+                   let value: Double = extractNumber(from: gasModeRange["value"]) {
+                    return VehicleStatus.FuelRange(
+                        range: Distance(length: value, units: canadaDistanceUnits(from: gasModeRange["unit"])),
+                        percentage: fuelLevel
+                    )
+                }
+            }
         }
 
         // Canada names this `dte` ({"value": 481.0, "unit": 1} in
@@ -113,9 +129,8 @@ extension HyundaiCanadaAPIClient {
                 let rangeByFuel = entry["rangeByFuel"] as? [String: Any] ?? [:]
                 let totalRange = rangeByFuel["totalAvailableRange"] as? [String: Any] ?? [:]
                 if let value: Double = extractNumber(from: totalRange["value"]) {
-                    let unit: Int = extractNumber(from: totalRange["unit"]) ?? 1
                     return VehicleStatus.FuelRange(
-                        range: Distance(length: value, units: Distance.Units(unit)),
+                        range: Distance(length: value, units: canadaDistanceUnits(from: totalRange["unit"])),
                         percentage: fuelLevel
                     )
                 }
@@ -142,8 +157,8 @@ extension HyundaiCanadaAPIClient {
         let airTemp = statusData["airTemp"] as? [String: Any] ?? [:]
 
         return VehicleStatus.ClimateStatus(
-            defrostOn: statusData["defrost"] as? Bool ?? false,
-            airControlOn: (statusData["airCtrlOn"] as? Bool) ?? (statusData["airCtrl"] as? Bool) ?? false,
+            defrostOn: parseBoolOrInt(statusData["defrost"]) ?? false,
+            airControlOn: parseBoolOrInt(statusData["airCtrlOn"]) ?? parseBoolOrInt(statusData["airCtrl"]) ?? false,
             steeringWheelHeatingOn: (extractNumber(from: statusData["steerWheelHeat"]) ?? 0) != 0,
             temperature: parseCanadaAirTemp(
                 airTempBlock: airTemp,

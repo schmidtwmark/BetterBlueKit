@@ -44,15 +44,36 @@ extension EuropeCCSPClient {
                 )
             }
             // Legacy (non-CCS2) cars take the v1 `control/temperature`
-            // action shape with a HEX temp code.
+            // action shape with a HEX temp code. Per upstream ApiImplType1.py
+            // (kia_uvo#1570 / BetterBlue#135), the `options` block also carries
+            // `wheelHeating`, `sideRearMirrorHeating`, and `seatHeaterVentCMD`
+            // alongside `heating1` for vehicles with heated seats/wheel.
+            var legacyOptions: [String: Any] = [
+                "defrost": options.defrost,
+                "heating1": options.heatValue,
+                "igniOnDuration": options.duration,
+                "wheelHeating": options.steeringWheel,
+                "sideRearMirrorHeating": [1, 2, 4].contains(options.heatValue) ? 1 : 0
+            ]
+            let flSeat = convertSeatSetting(options.frontLeftSeat, options.frontLeftVentilationEnabled)
+            let frSeat = convertSeatSetting(options.frontRightSeat, options.frontRightVentilationEnabled)
+            let rlSeat = convertSeatSetting(options.rearLeftSeat, options.rearLeftVentilationEnabled)
+            let rrSeat = convertSeatSetting(options.rearRightSeat, options.rearRightVentilationEnabled)
+            if flSeat != 0 || frSeat != 0 || rlSeat != 0 || rrSeat != 0 {
+                let (drvSeat, astSeat) = drvSeatLoc == "R"
+                    ? (frSeat, flSeat)
+                    : (flSeat, frSeat)
+                legacyOptions["seatHeaterVentCMD"] = [
+                    "drvSeatOptCmd": drvSeat,
+                    "astSeatOptCmd": astSeat,
+                    "rlSeatOptCmd": rlSeat,
+                    "rrSeatOptCmd": rrSeat
+                ]
+            }
             return ("control/temperature", [
                 "action": "start",
                 "hvacType": 0,
-                "options": [
-                    "defrost": options.defrost,
-                    "heating1": options.heatValue,
-                    "igniOnDuration": options.duration
-                ],
+                "options": legacyOptions,
                 "tempCode": Temperature.encodeAirTempToHEX(celsiusValue: tempCelsius),
                 "unit": "C"
             ])
@@ -95,12 +116,16 @@ extension EuropeCCSPClient {
         tempCelsius: Double,
         drvSeatLoc: String
     ) -> [String: Any] {
-        // On a right-hand-drive car the driver sits on the right, so the
-        // front-left/right seat controls map to passenger/driver. Matches
-        // hyundai_kia_connect_api's `start_climate` seat handling.
+        // Encode 0..3 seat levels + cooling flag into Hyundai/Kia's wire values
+        // (0 = off, 3..5 = cool, 6..8 = heat). On RHD vehicles, driver sits on
+        // the right so front-left/right swap to passenger/driver.
+        let flSeat = convertSeatSetting(options.frontLeftSeat, options.frontLeftVentilationEnabled)
+        let frSeat = convertSeatSetting(options.frontRightSeat, options.frontRightVentilationEnabled)
+        let rlSeat = convertSeatSetting(options.rearLeftSeat, options.rearLeftVentilationEnabled)
+        let rrSeat = convertSeatSetting(options.rearRightSeat, options.rearRightVentilationEnabled)
         let (drvSeat, psgSeat) = drvSeatLoc == "R"
-            ? (options.frontRightSeat, options.frontLeftSeat)
-            : (options.frontLeftSeat, options.frontRightSeat)
+            ? (frSeat, flSeat)
+            : (flSeat, frSeat)
         return [
             "command": "start",
             "ignitionDuration": options.duration,
@@ -114,8 +139,8 @@ extension EuropeCCSPClient {
             "seatClimateInfo": [
                 "drvSeatClimateState": drvSeat,
                 "psgSeatClimateState": psgSeat,
-                "rrSeatClimateState": options.rearRightSeat,
-                "rlSeatClimateState": options.rearLeftSeat
+                "rrSeatClimateState": rrSeat,
+                "rlSeatClimateState": rlSeat
             ],
             "tempUnit": "C",
             "windshieldFrontDefogState": options.defrost

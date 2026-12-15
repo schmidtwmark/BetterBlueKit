@@ -26,6 +26,10 @@ public struct VehicleStatus: Codable, Hashable, Sendable {
         case unplugged = 0
         case acCharger = 2
         case dcCharger = 1
+        /// Cable connected, but the vehicle (e.g. EU CCS2) did not report whether
+        /// it is AC or DC. Stored in the existing `maybePlugType` integer column so
+        /// SwiftData's schema does not change.
+        case unknownPlug = 3
 
         /// Maps Hyundai/Kia's `batteryPlugin` int code to a typed plug.
         /// Documented values (per hyundai_kia_connect_api):
@@ -54,10 +58,32 @@ public struct VehicleStatus: Codable, Hashable, Sendable {
 
     public struct EVStatus: Codable, Hashable, Sendable {
         public var charging: Bool, chargeSpeed: Double
-        public var pluggedIn: Bool { plugType != .unplugged }
+        public var pluggedIn: Bool { (maybePlugType ?? .unplugged) != .unplugged }
         public var evRange: FuelRange
         private var maybePlugType: PlugType?
-        public var plugType: PlugType { maybePlugType ?? .unplugged }
+        /// The plug type, with the existing `.unplugged` fallback when unavailable.
+        /// Use `pluggedIn` to determine whether a cable is connected.
+        public var plugType: PlugType { knownPlugType ?? .unplugged }
+        /// Nil when the vehicle reports a connected cable of unknown type.
+        public var knownPlugType: PlugType? {
+            switch maybePlugType {
+            case .unknownPlug: nil
+            case .some(let type): type
+            case .none: .unplugged
+            }
+        }
+        /// Backing helper for CCS2 cable-fastened state without adding a new
+        /// stored property (which would alter SwiftData's composite schema).
+        var connectorPluggedIn: Bool? {
+            get { maybePlugType == .unknownPlug ? true : nil }
+            set {
+                if newValue == true {
+                    maybePlugType = .unknownPlug
+                } else if newValue == false {
+                    maybePlugType = .unplugged
+                }
+            }
+        }
         private var maybeChargeTimeSeconds: Int64?
         public var chargeTime: Duration { .seconds(maybeChargeTimeSeconds ?? 0 ) }
         public var targetSocAC: Double?
@@ -113,12 +139,12 @@ public struct VehicleStatus: Codable, Hashable, Sendable {
         }
 
         public var currentTargetSOC: Double? {
-            switch plugType {
+            switch knownPlugType {
             case .acCharger:
                 return targetSocAC
             case .dcCharger:
                 return targetSocDC
-            case .unplugged:
+            case .unplugged, .unknownPlug, nil:
                 return nil
             }
         }

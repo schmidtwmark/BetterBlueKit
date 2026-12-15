@@ -496,6 +496,51 @@ struct KiaEuropeLegacyStatusParsingTests {
         // lastUpdateTime = 1747800000000 ms → 2025-05-21T04:00:00Z.
         let syncDate = try #require(status.syncDate)
         #expect(abs(syncDate.timeIntervalSince1970 - 1_747_800_000) < 1)
+        #expect(status.gasRange == nil)
+    }
+
+    @Test("CCS2 PHEV parses gasRange and prefers DTE.EV for evRange")
+    @MainActor func testParseCCS2PHEV() throws {
+        let client = makeClient()
+        let phev = Vehicle(
+            vin: "TESTKIAPHEV000001",
+            regId: "REGKIAPHEV",
+            model: "Sportage PHEV",
+            accountId: client.accountId,
+            fuelType: .phev,
+            generation: 2,
+            odometer: Distance(length: 0, units: .kilometers),
+            marketOptions: .kiaEurope(ccs2Supported: true)
+        )
+        let json = """
+        {
+          "resMsg": {
+            "lastUpdateTime": 1747800000000,
+            "state": {
+              "Vehicle": {
+                "Drivetrain": {
+                  "Odometer": 1000.0,
+                  "FuelSystem": {
+                    "FuelLevel": 90,
+                    "DTE": { "EV": 12, "ICE": 500, "Total": 512, "Unit": 1 }
+                  }
+                },
+                "Green": {
+                  "BatteryManagement": { "BatteryRemain": { "Ratio": 25 } }
+                }
+              }
+            }
+          }
+        }
+        """
+
+        let status = try client.parseVehicleStatusResponse(Data(json.utf8), nil, for: phev)
+        let gas = try #require(status.gasRange)
+        #expect(gas.percentage == 90)
+        #expect(gas.range == Distance(length: 500, units: .kilometers))
+        let ev = try #require(status.evStatus)
+        #expect(ev.evRange.percentage == 25)
+        #expect(ev.evRange.range == Distance(length: 12, units: .kilometers))
     }
 }
 

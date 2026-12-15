@@ -169,13 +169,20 @@ extension HyundaiUSAAPIClient {
                   let end = vehicleTime(reported["endTime"]) else { return period }
             return ["startTime": start.hhmm, "endTime": end.hhmm]
         }()
-        let temperatureValue = departure?.temperatureValue
-            .flatMap(Double.init)
-            .map { String(Int($0.rounded())) } ?? "72"
+        let tempUnit = departure?.temperatureUnit ?? 1
+        let defaultTemp = tempUnit == 0 ? "22" : "72"
+        let temperatureValue: String = {
+            guard let raw = departure?.temperatureValue, !raw.isEmpty else { return defaultTemp }
+            if let numeric = Double(raw) {
+                return String(Int(numeric.rounded()))
+            }
+            // Preserve non-numeric vehicle strings like "0EH", "LOW", "HIGH"
+            return raw
+        }()
 
         return [
             "airCtrl": departure?.climateOn == true ? 1 : 0,
-            "airTemp": ["value": temperatureValue, "unit": departure?.temperatureUnit ?? 1],
+            "airTemp": ["value": temperatureValue, "unit": tempUnit],
             "alarmTime": 0,
             "chargeSet": departure?.chargingEnabled ?? false,
             "day": (departure?.days ?? Array(0...6))

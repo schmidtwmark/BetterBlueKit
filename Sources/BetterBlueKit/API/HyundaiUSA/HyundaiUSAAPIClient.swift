@@ -92,7 +92,7 @@ public final class HyundaiUSAAPIClient: APIClientBase, APIClientProtocol {
     // MARK: - APIClientProtocol Implementation
 
     public func login() async throws -> AuthToken {
-        BBLogger.info(.auth, "\(apiName): Attempting login for \(username)")
+        BBLogger.info(.auth, "\(apiName): Attempting login")
 
         let (data, _, _) = try await performJSONRequest(
             url: "\(baseURL)/v2/ac/oauth/token",
@@ -106,8 +106,11 @@ public final class HyundaiUSAAPIClient: APIClientBase, APIClientProtocol {
     }
 
     public func fetchVehicles(authToken: AuthToken) async throws -> [Vehicle] {
+        var allowed = CharacterSet.urlPathAllowed
+        allowed.remove(charactersIn: "/?#%")
+        let encodedUsername = username.addingPercentEncoding(withAllowedCharacters: allowed) ?? username
         let (data, _, _) = try await performJSONRequest(
-            url: "\(baseURL)/ac/v2/enrollment/details/\(username)",
+            url: "\(baseURL)/ac/v2/enrollment/details/\(encodedUsername)",
             method: .GET,
             headers: authorizedHeaders(authToken: authToken),
             requestType: .fetchVehicles

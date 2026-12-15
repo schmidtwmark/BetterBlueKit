@@ -375,6 +375,12 @@ public final class GenesisCanadaAPIClient: APIClientBase, APIClientProtocol {
                 )
                 return
             } catch {
+                if let apiError = error as? APIError,
+                   apiError.errorType == .invalidPin
+                    || apiError.errorType == .invalidCredentials
+                    || apiError.errorType == .concurrentRequest {
+                    throw apiError
+                }
                 try await sendCommandRequest(
                     for: vehicle,
                     command: command,

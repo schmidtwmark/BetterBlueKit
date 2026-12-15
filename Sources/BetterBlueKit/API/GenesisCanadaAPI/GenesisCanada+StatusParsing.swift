@@ -16,8 +16,8 @@ extension GenesisCanadaAPIClient {
         let airTemp = statusData["airTemp"] as? [String: Any] ?? [:]
 
         return VehicleStatus.ClimateStatus(
-            defrostOn: statusData["defrost"] as? Bool ?? false,
-            airControlOn: (statusData["airCtrlOn"] as? Bool) ?? (statusData["airCtrl"] as? Bool) ?? false,
+            defrostOn: parseBoolOrInt(statusData["defrost"]) ?? false,
+            airControlOn: parseBoolOrInt(statusData["airCtrlOn"]) ?? parseBoolOrInt(statusData["airCtrl"]) ?? false,
             steeringWheelHeatingOn: (extractNumber(from: statusData["steerWheelHeat"]) ?? 0) != 0,
             temperature: parseCanadaAirTemp(
                 airTempBlock: airTemp,
@@ -25,6 +25,12 @@ extension GenesisCanadaAPIClient {
                 modelYear: modelYear
             )
         )
+    }
+
+    private func parseBoolOrInt(_ raw: Any?) -> Bool? {
+        if let bool = raw as? Bool { return bool }
+        if let int: Int = extractNumber(from: raw) { return int != 0 }
+        return nil
     }
 
     /// Decodes the same Gen3 `airTemp` block as Hyundai Canada.

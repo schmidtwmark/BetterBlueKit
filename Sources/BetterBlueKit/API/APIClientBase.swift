@@ -78,7 +78,19 @@ open class APIClientBase {
         requestType: HTTPRequestType,
         vin: String? = nil
     ) async throws -> (Data, [String: Any], HTTPURLResponse) { // swiftlint:disable:this large_tuple
-        let bodyData = body.flatMap { try? JSONSerialization.data(withJSONObject: $0) }
+        let bodyData: Data?
+        if let body {
+            guard JSONSerialization.isValidJSONObject(body) else {
+                throw APIError(message: "Invalid JSON request body", apiName: apiName)
+            }
+            do {
+                bodyData = try JSONSerialization.data(withJSONObject: body)
+            } catch {
+                throw APIError(message: "Failed to encode JSON request body: \(error.localizedDescription)", apiName: apiName)
+            }
+        } else {
+            bodyData = nil
+        }
 
         let (data, response) = try await performRequest(
             url: url,
@@ -112,9 +124,11 @@ open class APIClientBase {
         let requestHeaders = request.allHTTPHeaderFields ?? [:]
         let requestBody = request.httpBody.flatMap { String(data: $0, encoding: .utf8) }
 
-        // Debug logging
+        // Debug logging — always redact the diagnostic URL log even when raw
+        // HTTP logging is enabled.
+        let safeURL = SensitiveDataRedactor.redact(request.url?.absoluteString) ?? "unknown"
         var requestLog = "[\(apiName)] Sending \(requestType.displayName) request"
-        requestLog += " | URL: \(request.url?.absoluteString ?? "unknown")"
+        requestLog += " | URL: \(safeURL)"
         requestLog += " | Method: \(request.httpMethod ?? "unknown")"
         BBLogger.debug(.api, requestLog)
 
@@ -128,13 +142,20 @@ open class APIClientBase {
         )
 
         do {
+            try Task.checkCancellation()
             let (data, response) = try await (session ?? urlSession).data(for: request)
+            try Task.checkCancellation()
             return try handleSuccessfulRequest(
                 data: data, response: response, context: context, validateStatus: validateStatus
             )
         } catch let error as APIError {
             throw error
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch let error as URLError where error.code == .cancelled {
+            throw CancellationError()
         } catch {
+            try Task.checkCancellation()
             throw handleNetworkError(error, context: context)
         }
     }
@@ -250,8 +271,8 @@ open class APIClientBase {
             responseStatus: logData.responseStatus,
             responseHeaders: responseHeaders,
             responseBody: responseBody,
-            error: logData.error,
-            apiError: logData.apiError,
+            error: configuration.redactPII ? SensitiveDataRedactor.redactErrorText(logData.error) : logData.error,
+            apiError: configuration.redactPII ? SensitiveDataRedactor.redactErrorText(logData.apiError) : logData.apiError,
             duration: duration,
             stackTrace: stackTrace,
             vin: logData.vin

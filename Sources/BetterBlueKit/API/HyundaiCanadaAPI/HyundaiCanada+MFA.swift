@@ -210,10 +210,7 @@ extension HyundaiCanadaAPIClient {
         // again or request a new code" instead of the cryptic raw
         // server text.
         if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-           let header = json["responseHeader"] as? [String: Any],
-           !isCanadaResponseSuccess(header["responseCode"]),
-           let error = json["error"] as? [String: Any],
-           (error["errorCode"] as? String) == "7999" {
+           canadaErrorCode(in: json) == "7999" {
             throw APIError.invalidCredentials(
                 "Verification rejected. Try again or request a new code.",
                 apiName: apiName

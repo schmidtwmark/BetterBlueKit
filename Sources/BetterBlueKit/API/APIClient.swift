@@ -29,6 +29,10 @@ public struct APIClientConfiguration {
     /// may opt in by capturing their respective rotated tokens.
     public let onRememberMeTokenRotated: (@MainActor @Sendable (String) -> Void)?
 
+    /// Called on the main actor when European CCI refresh returns a replacement credential.
+    /// Persist this opaque value immediately, even if the subsequent CCS exchange fails.
+    public var onRefreshTokenRotated: (@MainActor @Sendable (String) -> Void)?
+
     public init(
         region: Region,
         brand: Brand,
@@ -41,7 +45,8 @@ public struct APIClientConfiguration {
         rememberMeToken: String? = nil,
         redactPII: Bool = true,
         deviceId: String? = nil,
-        onRememberMeTokenRotated: (@MainActor @Sendable (String) -> Void)? = nil
+        onRememberMeTokenRotated: (@MainActor @Sendable (String) -> Void)? = nil,
+        onRefreshTokenRotated: (@MainActor @Sendable (String) -> Void)? = nil
     ) {
         self.region = region
         self.brand = brand
@@ -55,6 +60,7 @@ public struct APIClientConfiguration {
         self.redactPII = redactPII
         self.deviceId = deviceId
         self.onRememberMeTokenRotated = onRememberMeTokenRotated
+        self.onRefreshTokenRotated = onRefreshTokenRotated
     }
 
     public func with(deviceId: String? = nil, refreshToken: String? = nil) -> Self {
@@ -70,7 +76,8 @@ public struct APIClientConfiguration {
             rememberMeToken: rememberMeToken,
             redactPII: redactPII,
             deviceId: deviceId ?? self.deviceId,
-            onRememberMeTokenRotated: onRememberMeTokenRotated
+            onRememberMeTokenRotated: onRememberMeTokenRotated,
+            onRefreshTokenRotated: onRefreshTokenRotated
         )
     }
 }
@@ -315,6 +322,11 @@ public enum HTTPMethod: String, Sendable {
 
 func extractNumber<T: LosslessStringConvertible>(from value: Any?) -> T? {
     guard let value = value else { return nil }
+    // `NSNumber` bridges JSON booleans (`true`/`false`) to `Int`/`Double` (`1`/`0`),
+    // so reject `CFBoolean` before numeric casts unless `T` itself is `Bool`.
+    if T.self != Bool.self, let number = value as? NSNumber, CFGetTypeID(number) == CFBooleanGetTypeID() {
+        return nil
+    }
     if let num = value as? T { return num }
     if let numString = value as? String { return T(numString) }
     return nil

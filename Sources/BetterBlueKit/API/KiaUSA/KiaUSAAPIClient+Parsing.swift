@@ -29,10 +29,7 @@ extension KiaUSAAPIClient {
             let phone = payload["phone"] as? String
             let rmTokenExpired = payload["rmTokenExpired"] as? Bool ?? false
 
-            var mfaLog = "MFA required - otpKey: \(otpKey), xid: \(xid)"
-            mfaLog += " | Contact options - hasEmail: \(hasEmail), hasPhone: \(hasPhone)"
-            if let email { mfaLog += " | Email: \(email)" }
-            if let phone { mfaLog += " | Phone: \(phone)" }
+            var mfaLog = "KiaUSA: MFA required | Contact options - hasEmail: \(hasEmail), hasPhone: \(hasPhone)"
             if rmTokenExpired { mfaLog += " | rmTokenExpired: true" }
             BBLogger.info(.mfa, mfaLog)
 
@@ -59,7 +56,7 @@ extension KiaUSAAPIClient {
         // appears to be why the rmToken-based re-login eventually trips
         // Kia's anti-fraud heuristics and demands MFA again.
         let validUntil = Date().addingTimeInterval(KiaUSAAPIClient.loginTokenLifetime)
-        BBLogger.info(.auth, "KiaUSA: Authentication completed successfully for user \(username)")
+        BBLogger.info(.auth, "KiaUSA: Authentication completed successfully")
 
         // Capture any rotated `rmToken` the server included in the
         // response and hand it back to the caller. Kia hasn't been
@@ -183,9 +180,10 @@ extension KiaUSAAPIClient {
     }
 
     private func parseEVStatus(from vehicleStatus: [String: Any]) -> VehicleStatus.EVStatus? {
-        let evStatusData = vehicleStatus["evStatus"] as? [String: Any] ?? [:]
-        let batteryStatus: Double = extractNumber(from: evStatusData["batteryStatus"]) ?? 0
-        guard batteryStatus > 0 else { return nil }
+        guard let evStatusData = vehicleStatus["evStatus"] as? [String: Any],
+              let batteryStatus: Double = extractNumber(from: evStatusData["batteryStatus"]) else {
+            return nil
+        }
 
         let drvDistance = evStatusData["drvDistance"] as? [[String: Any]] ?? []
         let rangeInfo = drvDistance.first?["rangeByFuel"] as? [String: Any] ?? [:]
@@ -214,7 +212,8 @@ extension KiaUSAAPIClient {
         let targetSOC = evStatusData["targetSOC"] as? [[String: Any]] ?? []
         var targetSocAC: Double?, targetSocDC: Double?
         for target in targetSOC {
-            if let plugType = target["plugType"] as? Int, let soc = target["targetSOClevel"] as? Double {
+            if let plugType: Int = extractNumber(from: target["plugType"]),
+               let soc: Double = extractNumber(from: target["targetSOClevel"]) {
                 if plugType == 0 { targetSocDC = soc } else if plugType == 1 { targetSocAC = soc }
             }
         }
@@ -290,11 +289,13 @@ extension KiaUSAAPIClient {
         let airTemp = climate["airTemp"] as? [String: Any] ?? [:]
         let heatingAccessory = climate["heatingAccessory"] as? [String: Any] ?? [:]
 
+        let tempValue: String? = (airTemp["value"] as? String)
+            ?? (extractNumber(from: airTemp["value"]) as Double?).map { String($0) }
         return VehicleStatus.ClimateStatus(
             defrostOn: climate["defrost"] as? Bool ?? false,
             airControlOn: climate["airCtrl"] as? Bool ?? false,
             steeringWheelHeatingOn: (extractNumber(from: heatingAccessory["steeringWheel"]) ?? 0) != 0,
-            temperature: Temperature(units: extractNumber(from: airTemp["unit"]), value: airTemp["value"] as? String)
+            temperature: Temperature(units: extractNumber(from: airTemp["unit"]), value: tempValue)
         )
     }
 
@@ -415,5 +416,7 @@ extension KiaUSAAPIClient {
         if errorCode == 503 {
             throw APIError.serverError("Service unavailable", apiName: apiName)
         }
+
+        throw APIError.logError("Kia API error \(errorCode): \(errorMessage)", code: errorCode, apiName: apiName)
     }
 }

@@ -7,6 +7,7 @@
 //
 
 import Foundation
+import os
 
 // MARK: - Log Level
 
@@ -77,9 +78,14 @@ public final class BBPrintLogSink: BBLogSink, @unchecked Sendable {
 /// BBLogger.error(.auth, "Login failed: \(error)")
 /// ```
 public enum BBLogger {
+    private static let sinkLock = OSAllocatedUnfairLock<any BBLogSink>(initialState: BBPrintLogSink.shared)
+
     /// The log sink to use. Defaults to printing to console.
     /// Set this at app startup to integrate with OSLog or other logging systems.
-    nonisolated(unsafe) public static var sink: BBLogSink = BBPrintLogSink.shared
+    public static var sink: BBLogSink {
+        get { sinkLock.withLock { $0 } }
+        set { sinkLock.withLock { $0 = newValue } }
+    }
 
     public static func debug(_ category: BBLogCategory, _ message: String) {
         sink.log(level: .debug, category: category, message: message)

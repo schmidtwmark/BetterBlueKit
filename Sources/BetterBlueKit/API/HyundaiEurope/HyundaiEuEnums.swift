@@ -8,8 +8,9 @@
 import Foundation
 
 public enum HyEuResponseKeys: String, CaseIterable, Sendable {
-    case vehicleState, syncDate, odo, soc, battery12v, chargeTime, isCharging, pluggedIn, engineOn
-    case rangeTotal, rangeUnit, targetAC, targetDC, targetSocList, chargePowerStd, chargePowerFst
+    case vehicleState, syncDate, odo, odoUnit, soc, battery12v, chargeTime, isCharging, pluggedIn, engineOn
+    case rangeTotal, rangeUnit, rangeEV, fuelLevel, rangeGas, rangeGasUnit, rangeGasFallback, rangeGasFallbackUnit
+    case targetAC, targetDC, targetSocList, chargePowerStd, chargePowerFst
     case lock1L, lock1R, lock2L, lock2R, lockStatus
     case doorFrontLeft, doorFrontRight, doorRearLeft, doorRearRight
     case locationDate, trunk, hood, parkDate, locationLat, locationLon, parkLat, parkLon
@@ -34,14 +35,18 @@ public enum HyEuResponseKeyPath {
         .vehicleState: "state.Vehicle",
         .syncDate: "lastUpdateTime",
         .odo: "Drivetrain.Odometer",
+        .odoUnit: "Drivetrain.FuelSystem.DTE.Unit",
         .soc: "Green.BatteryManagement.BatteryRemain.Ratio",
         .battery12v: "Electronics.Battery.Level",
         .engineOn: "DrivingReady",
         .chargeTime: "Green.ChargingInformation.Charging.RemainTime",
-        .isCharging: "Green.ChargingInformation.Charging.RemainTime",
+        .isCharging: "Green.ChargingInformation.Charging.State",
         .pluggedIn: "Green.ChargingInformation.ConnectorFastening.State",
         .rangeTotal: "Drivetrain.FuelSystem.DTE.Total",
+        .rangeEV: "Drivetrain.FuelSystem.DTE.EV",
+        .rangeGas: "Drivetrain.FuelSystem.DTE.ICE",
         .rangeUnit: "Drivetrain.FuelSystem.DTE.Unit",
+        .fuelLevel: "Drivetrain.FuelSystem.FuelLevel",
         .targetAC: "Green.ChargingInformation.TargetSoC.Standard",
         .targetDC: "Green.ChargingInformation.TargetSoC.Quick",
         .chargePowerStd: "Green.Electric.SmartGrid.RealTimePower",
@@ -78,6 +83,7 @@ public enum HyEuResponseKeyPath {
         .vehicleState: "vehicleStatusInfo",
         .syncDate: "vehicleStatusInfo.vehicleStatus.time",
         .odo: "odometer.value",
+        .odoUnit: "odometer.unit",
         .soc: "vehicleStatus.evStatus.batteryStatus",
         .battery12v: "vehicleStatus.battery.batSoc",
         .engineOn: "vehicleStatus.engine",
@@ -86,6 +92,11 @@ public enum HyEuResponseKeyPath {
         .pluggedIn: "vehicleStatus.evStatus.batteryPlugin",
         .rangeTotal: "vehicleStatus.evStatus.drvDistance.0.rangeByFuel.evModeRange.value",
         .rangeUnit: "vehicleStatus.evStatus.drvDistance.0.rangeByFuel.evModeRange.unit",
+        .fuelLevel: "vehicleStatus.fuelLevel",
+        .rangeGas: "vehicleStatus.evStatus.drvDistance.0.rangeByFuel.gasModeRange.value",
+        .rangeGasUnit: "vehicleStatus.evStatus.drvDistance.0.rangeByFuel.gasModeRange.unit",
+        .rangeGasFallback: "vehicleStatus.dte.value",
+        .rangeGasFallbackUnit: "vehicleStatus.dte.unit",
         .targetSocList: "vehicleStatus.evStatus.reservChargeInfos.targetSOClist",
         .chargePowerStd: "vehicleStatus.evStatus.batteryPower.batteryStndChrgPower",
         .chargePowerFst: "vehicleStatus.evStatus.batteryPower.batteryFstChrgPower",
@@ -134,6 +145,19 @@ enum BluelinkDateParser {
         "yyyyMMddHHmmss",
         "yyyyMMddHHmmss.SSS"
     ]
+
+    /// CCS2 can send epoch milliseconds as a JSON number. Legacy
+    /// timestamps are local time in the Europe/Berlin time zone.
+    static func parseStatusTimestamp(_ value: Any?) -> Date? {
+        if let string = value as? String {
+            return parse(string, timeZone: TimeZone(identifier: "Europe/Berlin"))
+        }
+        guard let milliseconds: Double = extractNumber(from: value),
+              milliseconds.isFinite, milliseconds > 0 else {
+            return nil
+        }
+        return Date(timeIntervalSince1970: milliseconds / 1000)
+    }
 
     static func parse(_ value: String?, timeZone: TimeZone? = nil) -> Date? {
         guard let value else { return nil }

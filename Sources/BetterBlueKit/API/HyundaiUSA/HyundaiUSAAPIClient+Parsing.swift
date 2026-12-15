@@ -15,10 +15,10 @@ extension HyundaiUSAAPIClient {
         guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let accessToken = json["access_token"] as? String,
               let refreshToken = json["refresh_token"] as? String,
-              let expiresInString = json["expires_in"] as? String,
-              let expiresIn = Int(expiresInString) else {
+              let expiresIn: Int = extractNumber(from: json["expires_in"]) else {
             let responseText = String(data: data, encoding: .utf8) ?? ""
-            throw APIError.logError("Invalid login response: \(responseText)", apiName: apiName)
+            let safeText = configuration.redactPII ? (SensitiveDataRedactor.redact(responseText) ?? responseText) : responseText
+            throw APIError.logError("Invalid login response: \(String(safeText.prefix(500)))", apiName: apiName)
         }
 
         BBLogger.info(.auth, "\(apiName): Login successful")
@@ -74,11 +74,13 @@ extension HyundaiUSAAPIClient {
         let lockStatus = VehicleStatus.LockStatus(locked: statusData["doorLock"] as? Bool)
 
         let airTemp = statusData["airTemp"] as? [String: Any] ?? [:]
+        let tempValue: String? = (airTemp["value"] as? String)
+            ?? (extractNumber(from: airTemp["value"]) as Double?).map { String($0) }
         let climateStatus = VehicleStatus.ClimateStatus(
             defrostOn: statusData["defrost"] as? Bool ?? false,
             airControlOn: statusData["airCtrlOn"] as? Bool ?? false,
             steeringWheelHeatingOn: (extractNumber(from: statusData["steerWheelHeat"]) ?? 0) != 0,
-            temperature: Temperature(units: extractNumber(from: airTemp["unit"]), value: airTemp["value"] as? String)
+            temperature: Temperature(units: extractNumber(from: airTemp["unit"]), value: tempValue)
         )
 
         let syncDate = (statusData["dateTime"] as? String).flatMap { ISO8601DateFormatter().date(from: $0) }
@@ -124,33 +126,38 @@ extension HyundaiUSAAPIClient {
         dateFormatter.locale = Locale(identifier: "en_US_POSIX")
         dateFormatter.dateFormat = "yyyy-MM-dd HH:mm:ss.S"
 
+        let fallbackDateFormatter = DateFormatter()
+        fallbackDateFormatter.locale = Locale(identifier: "en_US_POSIX")
+        fallbackDateFormatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
+
         return tripDetails.compactMap { trip -> EVTripSummary? in
-            guard let distance = trip["distance"] as? Int,
+            guard let distance: Double = extractNumber(from: trip["distance"]),
                   let odometerDict = trip["odometer"] as? [String: Any],
-                  let odometerValue = odometerDict["value"] as? Double,
-                  let accessories = trip["accessories"] as? Int,
-                  let totalUsed = trip["totalused"] as? Int,
-                  let regen = trip["regen"] as? Int,
-                  let climate = trip["climate"] as? Int,
-                  let drivetrain = trip["drivetrain"] as? Int,
-                  let batteryCare = trip["batterycare"] as? Int,
+                  let odometerValue: Double = extractNumber(from: odometerDict["value"]),
+                  let accessories: Int = extractNumber(from: trip["accessories"]),
+                  let totalUsed: Int = extractNumber(from: trip["totalused"]),
+                  let regen: Int = extractNumber(from: trip["regen"]),
+                  let climate: Int = extractNumber(from: trip["climate"]),
+                  let drivetrain: Int = extractNumber(from: trip["drivetrain"]),
+                  let batteryCare: Int = extractNumber(from: trip["batterycare"]),
                   let startDateString = trip["startdate"] as? String,
                   let durationDict = trip["duration"] as? [String: Any],
-                  let durationValue = durationDict["value"] as? Int,
+                  let durationValue: Int = extractNumber(from: durationDict["value"]),
                   let avgSpeedDict = trip["avgspeed"] as? [String: Any],
-                  let avgSpeedValue = avgSpeedDict["value"] as? Double,
+                  let avgSpeedValue: Double = extractNumber(from: avgSpeedDict["value"]),
                   let maxSpeedDict = trip["maxspeed"] as? [String: Any],
-                  let maxSpeedValue = maxSpeedDict["value"] as? Double,
-                  let startDate = dateFormatter.date(from: startDateString) else {
+                  let maxSpeedValue: Double = extractNumber(from: maxSpeedDict["value"]),
+                  let startDate = dateFormatter.date(from: startDateString)
+                    ?? fallbackDateFormatter.date(from: startDateString) else {
                 return nil
             }
 
             // The {value, unit} dicts carry the account's unit system (1 = km,
             // otherwise miles); the bare `distance` field shares it.
-            let units = Distance.Units(odometerDict["unit"] as? Int ?? 3)
+            let units = Distance.Units(extractNumber(from: odometerDict["unit"]) ?? 3)
 
             return EVTripSummary(
-                distance: Distance(length: Double(distance), units: units),
+                distance: Distance(length: distance, units: units),
                 odometer: Distance(length: odometerValue, units: units),
                 accessoriesEnergy: accessories,
                 totalEnergyUsed: totalUsed,
@@ -231,7 +238,8 @@ extension HyundaiUSAAPIClient {
         let targetSocList = reserveChargeInfos["targetSOClist"] as? [[String: Any]] ?? []
         var targetSocAC: Double?, targetSocDC: Double?
         for target in targetSocList {
-            if let plugType = target["plugType"] as? Int, let soc = target["targetSOClevel"] as? Double {
+            if let plugType: Int = extractNumber(from: target["plugType"]),
+               let soc: Double = extractNumber(from: target["targetSOClevel"]) {
                 if plugType == 1 { targetSocAC = soc } else if plugType == 0 { targetSocDC = soc }
             }
         }

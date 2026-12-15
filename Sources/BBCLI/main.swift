@@ -24,7 +24,7 @@ final class CLIState {
 
     var brand: Brand = .hyundai
     var region: Region = .usa
-    var redactPII: Bool = false
+    var redactPII: Bool = true
 
     /// This account's persisted device id and tokens.
     var session = CLISession()
@@ -812,6 +812,8 @@ func parseVehicles(client: any APIClientProtocol, data: Data, options: ParseOpti
         return try genesisCanada.parseCanadaVehiclesResponse(data)
     } else if let hyundaiEurope = client as? HyundaiEuropeAPIClient {
         return try hyundaiEurope.parseVehiclesResponse(data)
+    } else if let kiaEurope = client as? KiaEuropeAPIClient {
+        return try kiaEurope.parseVehiclesResponse(data)
     } else if let kiaUSA = client as? KiaUSAAPIClient {
         return try kiaUSA.parseVehiclesResponse(data)
     } else {
@@ -829,6 +831,8 @@ func parseVehicleStatus(client: any APIClientProtocol, data: Data, vehicle: Vehi
         return try genesisCanada.parseCanadaVehicleStatusResponse(data, for: vehicle)
     } else if let hyundaiEurope = client as? HyundaiEuropeAPIClient {
         return try hyundaiEurope.parseVehicleStatusResponse(data, nil, for: vehicle)
+    } else if let kiaEurope = client as? KiaEuropeAPIClient {
+        return try kiaEurope.parseVehicleStatusResponse(data, nil, for: vehicle)
     } else if let kiaUSA = client as? KiaUSAAPIClient {
         return try kiaUSA.parseVehicleStatusResponse(data, for: vehicle)
     } else {

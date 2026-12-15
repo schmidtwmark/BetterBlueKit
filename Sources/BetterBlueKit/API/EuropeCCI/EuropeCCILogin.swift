@@ -139,13 +139,30 @@ private final class NoRedirectDelegate: NSObject, URLSessionTaskDelegate {
     }
 }
 
-/// Shares `HTTPCookieStorage.shared` with the default session, so the
-/// cookies set by the authorize step are presented on the signin POST.
-private let noRedirectSession = URLSession(
-    configuration: .default,
-    delegate: NoRedirectDelegate(),
-    delegateQueue: nil
-)
+/// Creates an isolated ephemeral URLSession for a single OneApp/CCI login flow
+/// so authorize cookies stay isolated from other accounts and custom/mock
+/// `protocolClasses` on the client's `urlSession` are preserved.
+private func makeIsolatedLoginSessions(
+    from baseConfiguration: URLSessionConfiguration
+) -> (authorizeSession: URLSession, noRedirectSession: URLSession) {
+    let cookieStorage = HTTPCookieStorage()
+    cookieStorage.cookieAcceptPolicy = .always
+
+    let authorizeConfig = URLSessionConfiguration.ephemeral
+    authorizeConfig.httpCookieStorage = cookieStorage
+    authorizeConfig.httpShouldSetCookies = true
+    authorizeConfig.protocolClasses = baseConfiguration.protocolClasses
+
+    let noRedirectConfig = URLSessionConfiguration.ephemeral
+    noRedirectConfig.httpCookieStorage = cookieStorage
+    noRedirectConfig.httpShouldSetCookies = true
+    noRedirectConfig.protocolClasses = baseConfiguration.protocolClasses
+
+    return (
+        URLSession(configuration: authorizeConfig),
+        URLSession(configuration: noRedirectConfig, delegate: NoRedirectDelegate(), delegateQueue: nil)
+    )
+}
 
 // MARK: - Flow
 
@@ -155,10 +172,15 @@ extension APIClientBase {
     /// whose `accessToken` is the CCS token (valid on the legacy ccapi:8080
     /// endpoints) and whose `refreshToken` is the encoded CCI token set.
     func cciPasswordLogin(config: EuropeCCIConfig) async throws -> AuthToken {
-        try await cciAuthorize(config: config)
-        let jwk = try await cciFetchJWK(config: config)
+        let (authorizeSession, signinSession) = makeIsolatedLoginSessions(from: urlSession.configuration)
+        defer {
+            authorizeSession.finishTasksAndInvalidate()
+            signinSession.finishTasksAndInvalidate()
+        }
+        try await cciAuthorize(config: config, session: authorizeSession)
+        let jwk = try await cciFetchJWK(config: config, session: authorizeSession)
         let encryptedHex = try rsaEncryptPKCS1(password: password, jwkN: jwk.modulus, jwkE: jwk.exponent)
-        let code = try await cciSignin(config: config, encryptedHex: encryptedHex, kid: jwk.kid)
+        let code = try await cciSignin(config: config, encryptedHex: encryptedHex, kid: jwk.kid, session: signinSession)
         let set = try await cciTokenExchange(config: config, code: code)
         let (ccsToken, expiresAt) = try await cciExchangeCCSToken(config: config, set: set)
         return AuthToken(
@@ -170,12 +192,21 @@ extension APIClientBase {
     }
 
     /// Refresh the CCI token set and re-exchange the CCS token.
-    func cciRefreshLogin(config: EuropeCCIConfig, set: CCITokenSet) async throws -> AuthToken {
+    /// Invokes `onRotation` as soon as the replacement token set is received,
+    /// before the CCS exchange runs, so a failed CCS exchange does not lose
+    /// the rotated refresh credential.
+    func cciRefreshLogin(
+        config: EuropeCCIConfig,
+        set: CCITokenSet,
+        onRotation: (String) -> Void = { _ in }
+    ) async throws -> AuthToken {
         let refreshed = try await cciTokenRefresh(config: config, set: set)
+        let stored = refreshed.encodeForStorage()
+        onRotation(stored)
         let (ccsToken, expiresAt) = try await cciExchangeCCSToken(config: config, set: refreshed)
         return AuthToken(
             accessToken: ccsToken,
-            refreshToken: refreshed.encodeForStorage(),
+            refreshToken: stored,
             expiresAt: expiresAt,
             deviceId: configuration.deviceId ?? ""
         )
@@ -185,19 +216,22 @@ extension APIClientBase {
 
     /// Step 1: GET authorize with the OneApp client_id — passes the WAF and
     /// sets the session cookies the signin POST needs.
-    private func cciAuthorize(config: EuropeCCIConfig) async throws {
+    private func cciAuthorize(config: EuropeCCIConfig, session: URLSession) async throws {
         let encodedRedirect = config.oneAppRedirectURI.addingPercentEncoding(
             withAllowedCharacters: .urlQueryAllowed
         ) ?? config.oneAppRedirectURI
-        let url = "\(config.idpHost)/auth/api/v2/user/oauth2/authorize"
+        let urlString = "\(config.idpHost)/auth/api/v2/user/oauth2/authorize"
             + "?response_type=code&client_id=\(config.oneAppClientId)"
             + "&redirect_uri=\(encodedRedirect)&lang=en&state=ccsp&country=de"
-        var request = URLRequest(url: URL(string: url)!)
+        guard let url = URL(string: urlString) else {
+            throw APIError(message: "Invalid CCI authorize URL", apiName: apiName)
+        }
+        var request = URLRequest(url: url)
         request.setValue(Self.euMobileUserAgent, forHTTPHeaderField: "User-Agent")
         let data: Data
         let response: HTTPURLResponse
         do {
-            (data, response) = try await performLoggedRequest(request, requestType: .login)
+            (data, response) = try await performLoggedRequest(request, requestType: .login, session: session)
         } catch let error as APIError where error.code == 400 {
             // A 400 here is the WAF, not the user — the request carries no
             // credentials yet.
@@ -223,10 +257,13 @@ extension APIClientBase {
     }
 
     /// Step 2: GET certs — JWK (modulus, exponent, kid) for password encryption.
-    private func cciFetchJWK(config: EuropeCCIConfig) async throws -> SigninJWK {
-        var request = URLRequest(url: URL(string: "\(config.idpHost)/auth/api/v1/accounts/certs")!)
+    private func cciFetchJWK(config: EuropeCCIConfig, session: URLSession) async throws -> SigninJWK {
+        guard let url = URL(string: "\(config.idpHost)/auth/api/v1/accounts/certs") else {
+            throw APIError(message: "Invalid CCI certs URL", apiName: apiName)
+        }
+        var request = URLRequest(url: url)
         request.setValue(Self.euMobileUserAgent, forHTTPHeaderField: "User-Agent")
-        let (data, _) = try await performLoggedRequest(request, requestType: .login)
+        let (data, _) = try await performLoggedRequest(request, requestType: .login, session: session)
         guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let retValue = json["retValue"] as? [String: Any],
               let modulus = retValue["n"] as? String,
@@ -239,7 +276,12 @@ extension APIClientBase {
 
     /// Step 3: POST signin (form-encoded, RSA-encrypted password). The 302's
     /// `Location` carries `?code=…`; the redirect itself is never followed.
-    private func cciSignin(config: EuropeCCIConfig, encryptedHex: String, kid: String) async throws -> String {
+    private func cciSignin(
+        config: EuropeCCIConfig,
+        encryptedHex: String,
+        kid: String,
+        session: URLSession
+    ) async throws -> String {
         let fields: [(String, String)] = [
             ("client_id", config.oneAppClientId),
             ("encryptedPassword", "true"),
@@ -253,13 +295,16 @@ extension APIClientBase {
             ("kid", kid),
             ("_csrf", "")
         ]
-        var request = URLRequest(url: URL(string: "\(config.idpHost)/auth/account/signin")!)
+        guard let url = URL(string: "\(config.idpHost)/auth/account/signin") else {
+            throw APIError(message: "Invalid CCI signin URL", apiName: apiName)
+        }
+        var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue(Self.euMobileUserAgent, forHTTPHeaderField: "User-Agent")
         request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
         request.httpBody = Self.formEncode(fields).data(using: .utf8)
         let (_, response) = try await performLoggedRequest(
-            request, requestType: .login, session: noRedirectSession
+            request, requestType: .login, session: session
         )
         guard response.statusCode == 302,
               let location = response.value(forHTTPHeaderField: "Location") else {
@@ -313,11 +358,11 @@ extension APIClientBase {
     /// in the URL query; the POST has no body.
     private func cciTokenExchange(config: EuropeCCIConfig, code: String) async throws -> CCITokenSet {
         let encodedCode = code.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? code
-        let signed = cciRequest(
+        let signed = try cciRequest(
             "\(config.cciBaseURL)/auth/v1/token?code=\(encodedCode)",
             headers: cciSignedHeaders(config: config)
         )
-        let legacy = cciRequest(
+        let legacy = try cciRequest(
             "\(config.cciBaseURL)/domain/api/v1/auth/token?code=\(encodedCode)",
             headers: cciHeaders(config: config)
         )
@@ -355,11 +400,11 @@ extension APIClientBase {
             signedHeaders["exchangeable-token"] = set.exchangeableAccessToken
             signedHeaders["non-ccs-token"] = set.nonCcsToken
         }
-        let signed = cciRequest(
+        let signed = try cciRequest(
             "\(config.cciBaseURL)/auth/v1/token-exchange?serviceType=CCS",
             headers: signedHeaders
         )
-        let legacy = cciRequest(
+        let legacy = try cciRequest(
             "\(config.cciBaseURL)/domain/api/v1/auth/token-exchange?serviceType=CCS",
             headers: cciHeaders(config: config, set: set)
         )
@@ -390,26 +435,29 @@ extension APIClientBase {
             "idToken": set.idToken
         ]
         // The fingerprint covers the body, so sign exactly the bytes sent.
-        let body = (try? JSONSerialization.data(
-            withJSONObject: fields, options: [.sortedKeys, .withoutEscapingSlashes]
-        )) ?? Data()
+        let body: Data
+        do {
+            body = try JSONSerialization.data(
+                withJSONObject: fields, options: [.sortedKeys, .withoutEscapingSlashes]
+            )
+        } catch {
+            throw APIError(message: "Failed to encode CCI refresh body: \(error.localizedDescription)", apiName: apiName)
+        }
         var signedHeaders = cciSignedHeaders(config: config, body: String(bytes: body, encoding: .utf8) ?? "")
         signedHeaders["Content-Type"] = "application/json"
         var legacyHeaders = cciHeaders(config: config, set: set)
         legacyHeaders["Content-Type"] = "application/json"
         legacyHeaders["Content-Length"] = nil
-        let signed = cciRequest(
+        let signed = try cciRequest(
             "\(config.cciBaseURL)/auth/v2/token-refresh", headers: signedHeaders, body: body
         )
-        let legacy = cciRequest(
+        let legacy = try cciRequest(
             "\(config.cciBaseURL)/domain/api/v2/auth/token-refresh", headers: legacyHeaders, body: body
         )
         let (data, response) = try await cciGatedRequest("CCI token refresh", signed: signed, legacy: legacy)
         guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let accessToken = json["accessToken"] as? String, !accessToken.isEmpty else {
-            throw APIError.invalidCredentials(
-                "CCI token refresh failed — please sign in again.", apiName: apiName
-            )
+            throw APIError(message: "CCI token refresh returned no accessToken.", apiName: apiName)
         }
         var exchangeable = json["exchangeableAccessToken"] as? String ?? set.exchangeableAccessToken
         // HTTPURLResponse coalesces multiple Set-Cookie headers into one
@@ -501,6 +549,7 @@ extension APIClientBase {
         }
         switch status {
         case 401: return .invalidCredentials(message, apiName: apiName)
+        case 400 ..< 500 where code == 9030: return .invalidCredentials(message, apiName: apiName)
         case 500...: return .serverError(message, apiName: apiName)
         default: return APIError(message: message, code: status, apiName: apiName)
         }
@@ -508,8 +557,11 @@ extension APIClientBase {
 
     /// A POST to a CCI token endpoint. Bodyless calls carry an explicit
     /// `Content-Length: 0` from their header set.
-    private func cciRequest(_ url: String, headers: [String: String], body: Data? = nil) -> URLRequest {
-        var request = URLRequest(url: URL(string: url)!)
+    private func cciRequest(_ url: String, headers: [String: String], body: Data? = nil) throws -> URLRequest {
+        guard let parsedURL = URL(string: url) else {
+            throw APIError(message: "Invalid CCI URL", apiName: apiName)
+        }
+        var request = URLRequest(url: parsedURL)
         request.httpMethod = "POST"
         for (key, value) in headers {
             request.setValue(value, forHTTPHeaderField: key)
