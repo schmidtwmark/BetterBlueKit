@@ -13,7 +13,11 @@
 //  from the Android OneApp 1.4.0 build and verified it live on both brands.
 //
 
+#if canImport(CryptoKit)
 import CryptoKit
+#else
+import Crypto
+#endif
 import Foundation
 
 enum EuropeCCIFingerprint {

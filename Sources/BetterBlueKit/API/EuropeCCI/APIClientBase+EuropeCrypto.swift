@@ -8,7 +8,9 @@
 //
 
 import Foundation
+#if canImport(Security)
 import Security
+#endif
 
 extension APIClientBase {
 
@@ -34,6 +36,8 @@ extension APIClientBase {
               let eData = Self.base64urlDecode(jwkE) else {
             throw APIError(message: "Invalid base64url in JWK", apiName: apiName)
         }
+        let plaintext = Data(password.utf8)
+        #if canImport(Security)
         let derKey = Self.rsaPublicKeyDER(modulus: nData, exponent: eData)
         let attributes: [String: Any] = [
             kSecAttrKeyType as String: kSecAttrKeyTypeRSA,
@@ -48,7 +52,6 @@ extension APIClientBase {
                 apiName: apiName
             )
         }
-        let plaintext = Data(password.utf8)
         guard let encrypted = SecKeyCreateEncryptedData(
             secKey, .rsaEncryptionPKCS1, plaintext as CFData, &error
         ) else {
@@ -59,6 +62,53 @@ extension APIClientBase {
             )
         }
         return (encrypted as Data).map { String(format: "%02x", $0) }.joined()
+        #else
+        guard let encrypted = Self.rsaEncryptPKCS1PureSwift(
+            plaintext: plaintext, modulus: nData, exponent: eData
+        ) else {
+            throw APIError(message: "RSA encryption failed", apiName: apiName)
+        }
+        return encrypted.map { String(format: "%02x", $0) }.joined()
+        #endif
+    }
+
+    /// Pure-Swift RFC 8017 §7.2.1 RSAES-PKCS1-v1_5 encryption (`c = EM^e mod n`).
+    /// Used on Linux where Apple's `Security` framework is unavailable, and
+    /// cross-tested against `SecKeyCreateDecryptedData` on Apple platforms.
+    nonisolated static func rsaEncryptPKCS1PureSwift(
+        plaintext: Data,
+        modulus: Data,
+        exponent: Data
+    ) -> Data? {
+        let trimmedModulus = modulus.drop(while: { $0 == 0 })
+        let k = trimmedModulus.count
+        guard k >= 12, plaintext.count <= k - 11 else { return nil }
+
+        let n = BigUInt.fromBigEndian(Data(trimmedModulus))
+        let e = BigUInt.fromBigEndian(exponent)
+        guard !n.isEmpty, !e.isEmpty else { return nil }
+
+        let psLength = k - plaintext.count - 3
+        var ps = Data()
+        ps.reserveCapacity(psLength)
+        var rng = SystemRandomNumberGenerator()
+        while ps.count < psLength {
+            let byte = UInt8.random(in: 1...255, using: &rng)
+            ps.append(byte)
+        }
+
+        var em = Data()
+        em.reserveCapacity(k)
+        em.append(0x00)
+        em.append(0x02)
+        em.append(ps)
+        em.append(0x00)
+        em.append(plaintext)
+
+        let m = BigUInt.fromBigEndian(em)
+        guard BigUInt.compare(m, n) < 0 else { return nil }
+        let c = BigUInt.modPow(m, exponent: e, modulus: n)
+        return BigUInt.toBigEndian(c, length: k)
     }
 
     static func base64urlDecode(_ input: String) -> Data? {
@@ -109,5 +159,162 @@ extension APIClientBase {
             let encodedValue = value.addingPercentEncoding(withAllowedCharacters: allowed) ?? value
             return "\(encodedKey)=\(encodedValue)"
         }.joined(separator: "&")
+    }
+}
+
+// MARK: - Minimal unsigned big-integer arithmetic for Linux RSA encryption
+
+private enum BigUInt {
+    static func fromBigEndian(_ data: Data) -> [UInt32] {
+        var limbs: [UInt32] = []
+        limbs.reserveCapacity((data.count + 3) / 4)
+        var index = data.endIndex
+        while index > data.startIndex {
+            var limb: UInt32 = 0
+            for shift in 0..<4 {
+                guard index > data.startIndex else { break }
+                index = data.index(before: index)
+                limb |= UInt32(data[index]) << (shift * 8)
+            }
+            limbs.append(limb)
+        }
+        trim(&limbs)
+        return limbs
+    }
+
+    static func toBigEndian(_ limbs: [UInt32], length: Int) -> Data {
+        var bytes = [UInt8](repeating: 0, count: length)
+        for byteIndex in 0..<length {
+            let limbIndex = byteIndex / 4
+            let shift = (byteIndex % 4) * 8
+            if limbIndex < limbs.count {
+                bytes[length - 1 - byteIndex] = UInt8((limbs[limbIndex] >> shift) & 0xFF)
+            }
+        }
+        return Data(bytes)
+    }
+
+    static func compare(_ lhs: [UInt32], _ rhs: [UInt32]) -> Int {
+        if lhs.count != rhs.count {
+            return lhs.count < rhs.count ? -1 : 1
+        }
+        for i in stride(from: lhs.count - 1, through: 0, by: -1) {
+            if lhs[i] != rhs[i] {
+                return lhs[i] < rhs[i] ? -1 : 1
+            }
+        }
+        return 0
+    }
+
+    static func modPow(_ base: [UInt32], exponent: [UInt32], modulus: [UInt32]) -> [UInt32] {
+        guard !modulus.isEmpty else { return [] }
+        var result = modulo([1], modulus)
+        var b = modulo(base, modulus)
+        var e = exponent
+        while !e.isEmpty {
+            if (e[0] & 1) == 1 {
+                result = modulo(multiply(result, b), modulus)
+            }
+            shiftRightBy1(&e)
+            if !e.isEmpty {
+                b = modulo(multiply(b, b), modulus)
+            }
+        }
+        return result
+    }
+
+    private static func trim(_ limbs: inout [UInt32]) {
+        while limbs.last == 0 {
+            limbs.removeLast()
+        }
+    }
+
+    private static func bitLength(_ limbs: [UInt32]) -> Int {
+        guard let top = limbs.last else { return 0 }
+        return (limbs.count - 1) * 32 + (32 - top.leadingZeroBitCount)
+    }
+
+    private static func shiftLeft(_ limbs: [UInt32], by bits: Int) -> [UInt32] {
+        guard !limbs.isEmpty, bits > 0 else { return limbs }
+        let wordShift = bits / 32
+        let bitShift = bits % 32
+        var out = [UInt32](repeating: 0, count: wordShift + limbs.count + (bitShift > 0 ? 1 : 0))
+        var carry: UInt32 = 0
+        for i in 0..<limbs.count {
+            if bitShift == 0 {
+                out[i + wordShift] = limbs[i]
+            } else {
+                out[i + wordShift] = (limbs[i] << bitShift) | carry
+                carry = limbs[i] >> (32 - bitShift)
+            }
+        }
+        if bitShift > 0 && carry != 0 {
+            out[limbs.count + wordShift] = carry
+        }
+        trim(&out)
+        return out
+    }
+
+    private static func shiftRightBy1(_ limbs: inout [UInt32]) {
+        var carry: UInt32 = 0
+        for i in stride(from: limbs.count - 1, through: 0, by: -1) {
+            let nextCarry = (limbs[i] & 1) << 31
+            limbs[i] = (limbs[i] >> 1) | carry
+            carry = nextCarry
+        }
+        trim(&limbs)
+    }
+
+    private static func subtract(_ lhs: [UInt32], _ rhs: [UInt32]) -> [UInt32] {
+        var out = lhs
+        var borrow: Int64 = 0
+        for i in 0..<out.count {
+            let a = Int64(out[i])
+            let b = i < rhs.count ? Int64(rhs[i]) : 0
+            var diff = a - b - borrow
+            if diff < 0 {
+                diff += 1 << 32
+                borrow = 1
+            } else {
+                borrow = 0
+            }
+            out[i] = UInt32(diff)
+        }
+        trim(&out)
+        return out
+    }
+
+    private static func multiply(_ lhs: [UInt32], _ rhs: [UInt32]) -> [UInt32] {
+        guard !lhs.isEmpty, !rhs.isEmpty else { return [] }
+        var out = [UInt32](repeating: 0, count: lhs.count + rhs.count)
+        for i in 0..<lhs.count {
+            var carry: UInt64 = 0
+            let ai = UInt64(lhs[i])
+            for j in 0..<rhs.count {
+                let prod = ai * UInt64(rhs[j]) + UInt64(out[i + j]) + carry
+                out[i + j] = UInt32(truncatingIfNeeded: prod)
+                carry = prod >> 32
+            }
+            out[i + rhs.count] = UInt32(truncatingIfNeeded: UInt64(out[i + rhs.count]) + carry)
+        }
+        trim(&out)
+        return out
+    }
+
+    private static func modulo(_ dividend: [UInt32], _ divisor: [UInt32]) -> [UInt32] {
+        guard !divisor.isEmpty else { return [] }
+        if compare(dividend, divisor) < 0 {
+            return dividend
+        }
+        let shift = bitLength(dividend) - bitLength(divisor)
+        var remainder = dividend
+        var shiftedDivisor = shiftLeft(divisor, by: shift)
+        for _ in 0...shift {
+            if compare(remainder, shiftedDivisor) >= 0 {
+                remainder = subtract(remainder, shiftedDivisor)
+            }
+            shiftRightBy1(&shiftedDivisor)
+        }
+        return remainder
     }
 }

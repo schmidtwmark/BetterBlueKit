@@ -8,6 +8,9 @@
 //
 
 import Foundation
+#if canImport(Security)
+import Security
+#endif
 import Testing
 @testable import BetterBlueKit
 
@@ -315,5 +318,97 @@ struct EuropeCCIFingerprintTests {
         #expect(!EuropeCCIFingerprint.isGateRejection(statusCode: 500, data: body(9035)))
         #expect(!EuropeCCIFingerprint.isGateRejection(statusCode: 200, data: body(9035)))
         #expect(!EuropeCCIFingerprint.isGateRejection(statusCode: 502, data: Data("upstream html error".utf8)))
+    }
+}
+
+@Suite("Europe CCI Pure-Swift RSA")
+struct EuropeCCIRSATests {
+
+    #if canImport(Security)
+    @Test("Pure-Swift RSAES-PKCS1-v1_5 ciphertext decrypts cleanly via Apple Security.framework")
+    func testPureSwiftRSADecryptsWithSecKey() throws {
+        let attributes: [String: Any] = [
+            kSecAttrKeyType as String: kSecAttrKeyTypeRSA,
+            kSecAttrKeySizeInBits as String: 2048
+        ]
+        var error: Unmanaged<CFError>?
+        let privateKey = try #require(SecKeyCreateRandomKey(attributes as CFDictionary, &error))
+        let publicKey = try #require(SecKeyCopyPublicKey(privateKey))
+        let publicDER = try #require(SecKeyCopyExternalRepresentation(publicKey, &error) as Data?)
+
+        let (modulus, exponent) = try parseRSAPublicKeyDER(publicDER)
+        let password = "CorrectHorseBatteryStaple!42"
+        let ciphertext = try #require(
+            APIClientBase.rsaEncryptPKCS1PureSwift(
+                plaintext: Data(password.utf8),
+                modulus: modulus,
+                exponent: exponent
+            )
+        )
+        #expect(ciphertext.count == 256)
+
+        let decrypted = try #require(
+            SecKeyCreateDecryptedData(privateKey, .rsaEncryptionPKCS1, ciphertext as CFData, &error) as Data?
+        )
+        #expect(String(data: decrypted, encoding: .utf8) == password)
+    }
+
+    private func parseRSAPublicKeyDER(_ der: Data) throws -> (modulus: Data, exponent: Data) {
+        let bytes = Array(der)
+        var cursor = 0
+
+        func readLength() throws -> Int {
+            let first = Int(bytes[cursor])
+            cursor += 1
+            if first < 0x80 { return first }
+            let count = first & 0x7F
+            var length = 0
+            for _ in 0..<count {
+                length = (length << 8) | Int(bytes[cursor])
+                cursor += 1
+            }
+            return length
+        }
+
+        #expect(bytes[cursor] == 0x30)
+        cursor += 1
+        _ = try readLength()
+
+        func readInteger() throws -> Data {
+            #expect(bytes[cursor] == 0x02)
+            cursor += 1
+            let length = try readLength()
+            let slice = Data(bytes[cursor..<(cursor + length)])
+            cursor += length
+            return slice.first == 0x00 ? Data(slice.dropFirst()) : slice
+        }
+
+        return (try readInteger(), try readInteger())
+    }
+    #endif
+
+    @Test("Pure-Swift RSA rejects oversized messages and uses randomized padding")
+    func testPureSwiftRSAInvariants() throws {
+        var modulus = Data(repeating: 0xAB, count: 256)
+        modulus[0] = 0xC1
+        modulus[255] = 0x01
+        let exponent = Data([0x01, 0x00, 0x01]) // 65537
+        let plaintext = Data("password123".utf8)
+
+        let first = try #require(
+            APIClientBase.rsaEncryptPKCS1PureSwift(plaintext: plaintext, modulus: modulus, exponent: exponent)
+        )
+        let second = try #require(
+            APIClientBase.rsaEncryptPKCS1PureSwift(plaintext: plaintext, modulus: modulus, exponent: exponent)
+        )
+        #expect(first.count == 256)
+        #expect(second.count == 256)
+        #expect(first != second)
+
+        // 256 - 11 = 245 max plaintext bytes
+        let tooLong = Data(repeating: 0x41, count: 246)
+        #expect(
+            APIClientBase.rsaEncryptPKCS1PureSwift(plaintext: tooLong, modulus: modulus, exponent: exponent) == nil
+        )
     }
 }

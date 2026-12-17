@@ -19,6 +19,9 @@ let package = Package(
         )
     ],
     dependencies: [
+        // Used on Linux where Apple's CryptoKit is unavailable; on Apple
+        // platforms BetterBlueKit imports system CryptoKit directly.
+        .package(url: "https://github.com/apple/swift-crypto.git", from: "3.10.0"),
         // Commented out for local-package use: the SwiftLint build tool
         // plugin conflicts with the main BetterBlue project build.
         // Uncomment when pushing upstream to the standalone repo.
@@ -27,7 +30,9 @@ let package = Package(
     targets: [
         .target(
             name: "BetterBlueKit",
-            dependencies: [],
+            dependencies: [
+                .product(name: "Crypto", package: "swift-crypto", condition: .when(platforms: [.linux]))
+            ],
             path: "Sources/BetterBlueKit",
             resources: [
                 // Bundles the shared troubleshooting document so the main
