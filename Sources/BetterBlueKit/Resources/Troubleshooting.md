@@ -31,14 +31,16 @@ If none of the below fixes your issue, [open a GitHub issue](https://github.com/
 | Hyundai — USA | ✅ |
 | Hyundai — Canada | ✅ |
 | Hyundai — Europe | ✅ |
-| Hyundai — Australia | ❌ |
+| Hyundai — India | ✅ beta (petrol/diesel cars; CCS2 cars not supported) |
+| Hyundai — Australia | ✅ beta (not yet tested on a real car) |
 | Kia — USA | ✅ |
 | Kia — Canada | ❌ |
 | Kia — Europe | ✅ |
-| Kia — Australia | ❌ |
+| Kia — India | ✅ beta (petrol/diesel cars; CCS2 cars not supported; not yet tested on a real car) |
+| Kia — Australia | ✅ beta (not yet tested on a real car) |
 | Genesis — USA | ✅ beta |
 | Genesis — Canada | ✅ beta |
 | Genesis — Europe | ❌ |
-| China / India | ❌ |
+| China | ❌ |
 
 Unsupported regions are open for contributions on [BetterBlueKit](https://github.com/schmidtwmark/BetterBlueKit).

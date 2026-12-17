@@ -75,7 +75,7 @@ extension APIClientBase {
         case "4005": // Control action not supported for this vehicle
             throw APIError(
                 message: "This action isn't supported for this vehicle.",
-                code: 400, apiName: apiName
+                code: 400, apiName: apiName, userInfo: ["resCode": resCode]
             )
         case "4081", "9999": // Request/response timeout
             throw APIError.serverError(
@@ -122,6 +122,22 @@ extension APIClientBase {
             _ = try await registerDevice()
             return try await operation()
         }
+    }
+
+    /// CCSP `Stamp`: base64 of `key ⊕ "<appId>:<unixSeconds>"`, where the
+    /// XOR runs over the shorter of the two byte strings (the message here).
+    ///
+    /// Ports the canonical scheme from Home Assistant's
+    /// `hyundai_kia_connect_api` (`_get_stamp`) / bluelinky. The previous
+    /// HMAC-SHA256-over-ISO8601 form was accepted on read endpoints but
+    /// rejected with HTTP 403 on the control endpoints, so remote actions
+    /// failed across Europe.
+    nonisolated static func ccspStamp(appId: String, key: String) -> String {
+        let message = Data("\(appId):\(Int(Date().timeIntervalSince1970))".utf8)
+        guard let keyData = Data(base64Encoded: key) else {
+            return message.base64EncodedString()
+        }
+        return Data(zip(keyData, message).map { $0 ^ $1 }).base64EncodedString()
     }
 
     /// Fresh 64-char random hex push handle for device registration,

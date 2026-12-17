@@ -193,7 +193,7 @@ struct APIClientFactoryTests {
     @Test("Unsupported Hyundai region throws error")
     @MainActor func testUnsupportedRegionThrows() {
         let config = APIClientConfiguration(
-            region: .australia,
+            region: .china,
             brand: .hyundai,
             username: "test@example.com",
             password: "password123",
@@ -348,28 +348,6 @@ struct RegionNotSupportedTests {
             accountId: UUID()
         )
         let client = KiaCanadaAPIClient(configuration: config)
-
-        do {
-            _ = try await client.login()
-            #expect(Bool(false), "Should have thrown")
-        } catch let error as APIError {
-            #expect(error.errorType == .regionNotSupported)
-        } catch {
-            #expect(Bool(false), "Unexpected error type: \(error)")
-        }
-    }
-
-    @Test("Kia Australia throws region not supported")
-    @MainActor func testKiaAustraliaNotSupported() async {
-        let config = APIClientConfiguration(
-            region: .australia,
-            brand: .kia,
-            username: "test@example.com",
-            password: "password123",
-            pin: "0000",
-            accountId: UUID()
-        )
-        let client = KiaAustraliaAPIClient(configuration: config)
 
         do {
             _ = try await client.login()
