@@ -64,7 +64,7 @@ func printSuccess(_ text: String) {
 
 func prompt(_ message: String) -> String {
     print(message, terminator: "")
-    fflush(stdout)
+    fflush(nil)
     return readLine() ?? ""
 }
 
