@@ -320,11 +320,20 @@ public enum HTTPMethod: String, Sendable {
 
 // MARK: - Helper Functions
 
+func isJSONBooleanValue(_ value: Any) -> Bool {
+    #if canImport(Darwin)
+    guard let number = value as? NSNumber else { return false }
+    return CFGetTypeID(number) == CFBooleanGetTypeID()
+    #else
+    return value is Bool
+    #endif
+}
+
 func extractNumber<T: LosslessStringConvertible>(from value: Any?) -> T? {
     guard let value = value else { return nil }
     // `NSNumber` bridges JSON booleans (`true`/`false`) to `Int`/`Double` (`1`/`0`),
-    // so reject `CFBoolean` before numeric casts unless `T` itself is `Bool`.
-    if T.self != Bool.self, let number = value as? NSNumber, CFGetTypeID(number) == CFBooleanGetTypeID() {
+    // so reject JSON booleans before numeric casts unless `T` itself is `Bool`.
+    if T.self != Bool.self, isJSONBooleanValue(value) {
         return nil
     }
     if let num = value as? T { return num }

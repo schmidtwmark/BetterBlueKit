@@ -96,6 +96,8 @@ extension GenesisCanadaAPIClient {
     private func stringify(_ value: Any?) -> String? {
         if let str = value as? String { return str }
         if let num = value as? NSNumber { return num.stringValue }
+        if let int = value as? Int { return String(int) }
+        if let dbl = value as? Double { return String(dbl) }
         return nil
     }
 }

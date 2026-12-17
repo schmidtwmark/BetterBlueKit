@@ -271,8 +271,7 @@ extension KiaUSAAPIClient {
     /// coerce to `0` / `1` via `extractNumber`. Distinguish booleans
     /// from numbers via the underlying CoreFoundation type ID.
     static func isJSONBoolean(_ value: Any) -> Bool {
-        guard let number = value as? NSNumber else { return false }
-        return CFGetTypeID(number) == CFBooleanGetTypeID()
+        isJSONBooleanValue(value)
     }
 
     private func parseLocation(from lastVehicleInfo: [String: Any]) -> VehicleStatus.Location {

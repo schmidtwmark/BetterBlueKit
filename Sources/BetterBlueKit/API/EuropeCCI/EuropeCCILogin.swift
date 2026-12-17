@@ -148,7 +148,13 @@ private final class NoRedirectDelegate: NSObject, URLSessionTaskDelegate {
 private func makeIsolatedLoginSessions(
     from baseConfiguration: URLSessionConfiguration
 ) -> (authorizeSession: URLSession, noRedirectSession: URLSession) {
+    #if canImport(Darwin)
     let cookieStorage = HTTPCookieStorage()
+    #else
+    let cookieStorage = HTTPCookieStorage.sharedCookieStorage(
+        forGroupContainerIdentifier: "betterblue-cci-\(UUID().uuidString)"
+    )
+    #endif
     cookieStorage.cookieAcceptPolicy = .always
 
     let authorizeConfig = URLSessionConfiguration.ephemeral
