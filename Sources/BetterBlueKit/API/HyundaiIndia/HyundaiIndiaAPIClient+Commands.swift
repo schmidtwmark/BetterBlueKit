@@ -9,14 +9,6 @@ import Foundation
 
 extension HyundaiIndiaAPIClient {
 
-    struct CommandRequest {
-        let version: String
-        let path: String
-        let body: [String: Any]
-        /// Sent with the PIN-derived control token instead of the access token.
-        let needsControlToken: Bool
-    }
-
     /// The longest remote start the India backend accepts, in minutes.
     static let maximumClimateMinutes = 10
 

@@ -816,6 +816,8 @@ func parseVehicles(client: any APIClientProtocol, data: Data, options: ParseOpti
         return try kiaEurope.parseVehiclesResponse(data)
     } else if let hyundaiIndia = client as? HyundaiIndiaAPIClient {
         return try hyundaiIndia.parseVehiclesResponse(data)
+    } else if let australia = client as? HyundaiAustraliaAPIClient {
+        return try australia.parseVehiclesResponse(data)
     } else if let kiaUSA = client as? KiaUSAAPIClient {
         return try kiaUSA.parseVehiclesResponse(data)
     } else {
@@ -837,6 +839,8 @@ func parseVehicleStatus(client: any APIClientProtocol, data: Data, vehicle: Vehi
         return try kiaEurope.parseVehicleStatusResponse(data, nil, for: vehicle)
     } else if let hyundaiIndia = client as? HyundaiIndiaAPIClient {
         return try hyundaiIndia.parseVehicleStatusResponse(data, for: vehicle)
+    } else if let australia = client as? HyundaiAustraliaAPIClient {
+        return try australia.parseVehicleStatusResponse(data, for: vehicle)
     } else if let kiaUSA = client as? KiaUSAAPIClient {
         return try kiaUSA.parseVehicleStatusResponse(data, for: vehicle)
     } else {

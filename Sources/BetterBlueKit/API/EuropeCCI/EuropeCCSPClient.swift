@@ -278,17 +278,6 @@ extension EuropeCCSPClient {
         }
     }
 
-    /// Fuel-kind code from the EU vehicle list: "GN"/"EV"/"PHEV"/"HV"/"PE"
-    /// (per hyundai_kia_connect_api). Plain hybrids fall to .gas since the
-    /// model has no HEV case.
-    static func parseEuropeFuelType(_ code: String) -> FuelType {
-        switch code {
-        case "E", "EV": .electric
-        case "P", "PE", "PHEV": .phev
-        default: .gas
-        }
-    }
-
     // MARK: Vehicle status
 
     public func fetchVehicleStatus(

@@ -5,12 +5,13 @@
 //  Command paths and payloads shared by the Hyundai and Kia EU clients.
 //  Both brands ride ApiImplType1 upstream, so the endpoint and body shapes
 //  are identical — CCS2 cars use flat `ccs2/…` command bodies, legacy cars
-//  use the v1 action/hvacType shapes.
+//  use the v1 action/hvacType shapes. On `APIClientBase` because Australia
+//  takes the same commands.
 //
 
 import Foundation
 
-extension EuropeCCSPClient {
+extension APIClientBase {
 
     func commandPathAndBody(
         for command: VehicleCommand,

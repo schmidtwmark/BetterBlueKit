@@ -75,7 +75,7 @@ extension APIClientBase {
         case "4005": // Control action not supported for this vehicle
             throw APIError(
                 message: "This action isn't supported for this vehicle.",
-                code: 400, apiName: apiName
+                code: 400, apiName: apiName, userInfo: ["resCode": resCode]
             )
         case "4081", "9999": // Request/response timeout
             throw APIError.serverError(

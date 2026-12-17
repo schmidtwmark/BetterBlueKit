@@ -10,50 +10,6 @@ import Foundation
 
 extension HyundaiIndiaAPIClient {
 
-    // MARK: - Login
-
-    func parseAuthorizationCode(_ data: Data) throws -> String {
-        let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-        if let redirect = json?["redirectUrl"] as? String,
-           let code = URLComponents(string: redirect)?.queryItems?.first(where: { $0.name == "code" })?.value,
-           !code.isEmpty {
-            return code
-        }
-        // `{"step": 5, "upgrade": false}` instead of a redirect means the
-        // account has something to finish first (hyundai_kia_connect_api#1271).
-        // The password was accepted, so don't report it as wrong.
-        if let step: Int = extractNumber(from: json?["step"]) {
-            throw APIError.logError(signInStepMessage(step), apiName: apiName)
-        }
-        throw APIError.invalidCredentials(apiName: apiName)
-    }
-
-    /// What each `step` asks for, from the `toStep` routing in the sign-in
-    /// page's own script (`/web/v1/user`): 0 and 4 open the agreements,
-    /// 5 `/newpassword`, 9 `/account-block`.
-    private func signInStepMessage(_ step: Int) -> String {
-        let action = switch step {
-        case 0, 4: "\(brand.displayName) needs you to accept its updated terms."
-        case 5: "\(brand.displayName) needs you to change your password."
-        case 9: "\(brand.displayName) has blocked this account."
-        default: "\(brand.displayName) needs an extra sign-in step (step \(step))."
-        }
-        return "\(action) Sort this out in the official app, then sign in here again."
-    }
-
-    func parseAuthToken(_ data: Data) throws -> AuthToken {
-        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let accessToken = json["access_token"] as? String else {
-            throw APIError.invalidCredentials("Sign-in returned no access token", apiName: apiName)
-        }
-        let lifetime: Double = extractNumber(from: json["expires_in"]) ?? 3600
-        return AuthToken(
-            accessToken: accessToken,
-            refreshToken: json["refresh_token"] as? String ?? configuration.refreshToken ?? "",
-            expiresAt: Date().addingTimeInterval(lifetime)
-        )
-    }
-
     // MARK: - Vehicles
 
     package func parseVehiclesResponse(_ data: Data) throws -> [Vehicle] {
@@ -192,14 +148,6 @@ extension HyundaiIndiaAPIClient {
     }
 
     // MARK: - Helpers
-
-    private func resMsg(in data: Data) throws -> [String: Any] {
-        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let resMsg = json["resMsg"] as? [String: Any] else {
-            throw APIError.logError("Unexpected response from the India backend", apiName: apiName)
-        }
-        return resMsg
-    }
 
     /// The API mixes `true`/`false` with `0`/`1` for flags.
     private static func flag(_ value: Any?) -> Bool? {
