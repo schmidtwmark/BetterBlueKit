@@ -325,7 +325,12 @@ func isJSONBooleanValue(_ value: Any) -> Bool {
     guard let number = value as? NSNumber else { return false }
     return CFGetTypeID(number) == CFBooleanGetTypeID()
     #else
-    return value is Bool
+    if type(of: value) == Bool.self { return true }
+    if let number = value as? NSNumber {
+        let objCType = String(cString: number.objCType)
+        return objCType == "B" || objCType == "c"
+    }
+    return false
     #endif
 }
 
