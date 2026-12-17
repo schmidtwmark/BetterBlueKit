@@ -43,7 +43,9 @@ private func createHyundaiClient(configuration: APIClientConfiguration) throws -
         return HyundaiCanadaAPIClient(configuration: configuration)
     case .europe:
         return HyundaiEuropeAPIClient(configuration: configuration)
-    case .australia, .china, .india:
+    case .india:
+        return HyundaiIndiaAPIClient(configuration: configuration)
+    case .australia, .china:
         throw APIError.regionNotSupported(
             "\(Brand.hyundai.displayName) is not yet supported in \(configuration.region.rawValue)"
         )
@@ -90,7 +92,7 @@ private func createKiaClient(configuration: APIClientConfiguration) throws -> an
 public func supportedRegions(for brand: Brand) -> [Region] {
     switch brand {
     case .hyundai:
-        return [.usa, .canada, .europe]
+        return [.usa, .canada, .europe, .india]
     case .kia:
         return [.usa, .europe]
     case .genesis:
@@ -103,7 +105,7 @@ public func supportedRegions(for brand: Brand) -> [Region] {
 public func betaRegions(for brand: Brand) -> [Region] {
     switch brand {
     case .hyundai:
-        return [.canada, .europe]
+        return [.canada, .europe, .india]
     case .kia:
         return [.europe]
     case .genesis:
@@ -117,7 +119,7 @@ public func betaRegions(for brand: Brand) -> [Region] {
 /// can call this to show/hide the PIN field on the add-account form.
 ///
 /// Today the gating is hardcoded:
-///   - Hyundai USA / Canada / EU
+///   - Hyundai USA / Canada / EU / India
 ///   - Kia EU
 ///   - Genesis USA / Canada
 ///
@@ -127,6 +129,7 @@ public func requiresPin(brand: Brand, region: Region) -> Bool {
     case (.hyundai, .usa),
          (.hyundai, .canada),
          (.hyundai, .europe),
+         (.hyundai, .india),
          (.kia, .europe),
          (.genesis, .usa),
          (.genesis, .canada):

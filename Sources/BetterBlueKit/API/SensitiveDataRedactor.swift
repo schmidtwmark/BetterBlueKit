@@ -147,8 +147,9 @@ public enum SensitiveDataRedactor {
             // Physical address fields
             (#""(street|postalCode)"\s*:\s*"[^"]*""#,
              "\"$1\":\"[REDACTED]\""),
-            // VIN numbers (keep first 3 and last 4)
-            (#""(vin|VIN)"\s*:\s*"([A-HJ-NPR-Z0-9]{3})[A-HJ-NPR-Z0-9]{10}([A-HJ-NPR-Z0-9]{4})""#,
+            // VIN numbers (keep first 3 and last 4). `vinId` is the spelling in
+            // Hyundai India's maintenance response.
+            (#""(vin|VIN|vinId)"\s*:\s*"([A-HJ-NPR-Z0-9]{3})[A-HJ-NPR-Z0-9]{10}([A-HJ-NPR-Z0-9]{4})""#,
              "\"$1\":\"$2**********$3\""),
             // Registration IDs
             (#""(regId|regID|regid)"\s*:\s*"[^"]*""#,
