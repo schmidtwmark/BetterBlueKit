@@ -2,7 +2,7 @@
 //  HyundaiIndiaAPIClient+Parsing.swift
 //  BetterBlueKit
 //
-//  Response parsing for Hyundai India. Unlike Europe, the status fields sit
+//  Response parsing for Hyundai and Kia India. Unlike Europe, the status fields sit
 //  directly in `resMsg`, and the odometer comes from the maintenance endpoint.
 //
 
@@ -23,7 +23,7 @@ extension HyundaiIndiaAPIClient {
         // account has something to finish first (hyundai_kia_connect_api#1271).
         // The password was accepted, so don't report it as wrong.
         if let step: Int = extractNumber(from: json?["step"]) {
-            throw APIError.logError(Self.signInStepMessage(step), apiName: apiName)
+            throw APIError.logError(signInStepMessage(step), apiName: apiName)
         }
         throw APIError.invalidCredentials(apiName: apiName)
     }
@@ -31,14 +31,14 @@ extension HyundaiIndiaAPIClient {
     /// What each `step` asks for, from the `toStep` routing in the sign-in
     /// page's own script (`/web/v1/user`): 0 and 4 open the agreements,
     /// 5 `/newpassword`, 9 `/account-block`.
-    private static func signInStepMessage(_ step: Int) -> String {
+    private func signInStepMessage(_ step: Int) -> String {
         let action = switch step {
-        case 0, 4: "Hyundai needs you to accept its updated terms."
-        case 5: "Hyundai needs you to change your password."
-        case 9: "Hyundai has blocked this account."
-        default: "Hyundai needs an extra sign-in step (step \(step))."
+        case 0, 4: "\(brand.displayName) needs you to accept its updated terms."
+        case 5: "\(brand.displayName) needs you to change your password."
+        case 9: "\(brand.displayName) has blocked this account."
+        default: "\(brand.displayName) needs an extra sign-in step (step \(step))."
         }
-        return "\(action) Sort this out in the official Bluelink app, then sign in here again."
+        return "\(action) Sort this out in the official app, then sign in here again."
     }
 
     func parseAuthToken(_ data: Data) throws -> AuthToken {
@@ -72,20 +72,23 @@ extension HyundaiIndiaAPIClient {
             return Vehicle(
                 vin: vin,
                 regId: vehicleId,
-                model: names.first { !$0.isEmpty } ?? "Hyundai",
+                model: names.first { !$0.isEmpty } ?? brand.displayName,
                 accountId: accountId,
                 fuelType: fuelType,
                 generation: 2,
                 odometer: Distance(length: 0, units: .kilometers),
-                // Reuses Europe's case for its CCS2 flag, the only thing read
-                // from it. The app persists this enum to iCloud, so a new
-                // case would be a schema change.
-                marketOptions: .hyundaiEurope(
-                    ccs2Supported: Self.parseCCS2Flag(entry["ccuCCS2ProtocolSupport"])
-                ),
+                marketOptions: marketOptions(entry),
                 modelYear: extractNumber(from: entry["year"])
             )
         }
+    }
+
+    /// Reuses Europe's cases for their CCS2 flag, the only thing read from
+    /// them. The app persists this enum to iCloud, so a new case would be a
+    /// schema change.
+    private func marketOptions(_ entry: [String: Any]) -> VehicleMarketOptions {
+        let ccs2 = Self.parseCCS2Flag(entry["ccuCCS2ProtocolSupport"])
+        return brand == .kia ? .kiaEurope(ccs2Supported: ccs2) : .hyundaiEurope(ccs2Supported: ccs2)
     }
 
     // MARK: - Status
@@ -193,7 +196,7 @@ extension HyundaiIndiaAPIClient {
     private func resMsg(in data: Data) throws -> [String: Any] {
         guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let resMsg = json["resMsg"] as? [String: Any] else {
-            throw APIError.logError("Unexpected response from Bluelink India", apiName: apiName)
+            throw APIError.logError("Unexpected response from the India backend", apiName: apiName)
         }
         return resMsg
     }

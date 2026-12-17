@@ -36,11 +36,11 @@ If none of the below fixes your issue, [open a GitHub issue](https://github.com/
 | Kia — USA | ✅ |
 | Kia — Canada | ❌ |
 | Kia — Europe | ✅ |
+| Kia — India | ✅ beta (petrol/diesel cars; CCS2 cars not supported; not yet tested on a real car) |
 | Kia — Australia | ❌ |
 | Genesis — USA | ✅ beta |
 | Genesis — Canada | ✅ beta |
 | Genesis — Europe | ❌ |
-| Kia — India | ❌ |
 | China | ❌ |
 
 Unsupported regions are open for contributions on [BetterBlueKit](https://github.com/schmidtwmark/BetterBlueKit).

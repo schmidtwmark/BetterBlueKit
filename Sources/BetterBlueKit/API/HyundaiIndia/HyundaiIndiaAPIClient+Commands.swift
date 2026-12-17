@@ -2,7 +2,7 @@
 //  HyundaiIndiaAPIClient+Commands.swift
 //  BetterBlueKit
 //
-//  Command endpoints and payloads for Hyundai India.
+//  Command endpoints and payloads for Hyundai and Kia India.
 //
 
 import Foundation
@@ -17,7 +17,7 @@ extension HyundaiIndiaAPIClient {
         let needsControlToken: Bool
     }
 
-    /// The longest remote start Bluelink India accepts, in minutes.
+    /// The longest remote start the India backend accepts, in minutes.
     static let maximumClimateMinutes = 10
 
     func commandRequest(for command: VehicleCommand) throws -> CommandRequest {

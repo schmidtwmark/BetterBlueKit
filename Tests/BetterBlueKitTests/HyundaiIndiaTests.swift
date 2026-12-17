@@ -2,7 +2,7 @@
 //  HyundaiIndiaTests.swift
 //  BetterBlueKit
 //
-//  Hyundai India login, parsing and commands. The payloads are responses
+//  Hyundai and Kia India login, parsing and commands. The payloads are responses
 //  from a 2024 petrol Creta, as published (already anonymized) in
 //  github.com/SwapShaOnline/hkconnect, trimmed to the fields the parser reads.
 //
@@ -48,12 +48,14 @@ private enum Sample {
 @MainActor
 struct HyundaiIndiaTests {
 
-    private func client(refreshToken: String? = nil, password: String = "hunter2") -> HyundaiIndiaAPIClient {
+    private func client(
+        brand: Brand = .hyundai, refreshToken: String? = nil, password: String = "hunter2"
+    ) -> HyundaiIndiaAPIClient {
         let session = URLSessionConfiguration.ephemeral
         session.protocolClasses = [StubServer.self]
         return HyundaiIndiaAPIClient(
             configuration: APIClientConfiguration(
-                region: .india, brand: .hyundai, username: "owner@example.com", password: password,
+                region: .india, brand: brand, username: "owner@example.com", password: password,
                 refreshToken: refreshToken, pin: "1234", accountId: UUID(), deviceId: "DEVICE-1"
             ),
             urlSession: URLSession(configuration: session)
@@ -74,11 +76,30 @@ struct HyundaiIndiaTests {
 
     // MARK: Wiring
 
-    @Test func `Factory builds the India client as a beta region`() throws {
-        let built = try createBetterBlueKitAPIClient(configuration: client().configuration)
-        #expect(built is HyundaiIndiaAPIClient)
-        #expect(supportedRegions(for: .hyundai).contains(.india))
-        #expect(betaRegions(for: .hyundai).contains(.india))
+    @Test(arguments: [(Brand.hyundai, "HyundaiIndia"), (.kia, "KiaIndia")])
+    func `Factory builds the India client as a beta region`(brand: Brand, name: String) throws {
+        let built = try createBetterBlueKitAPIClient(configuration: client(brand: brand).configuration)
+        #expect((built as? HyundaiIndiaAPIClient)?.apiName == name)
+        #expect(supportedRegions(for: brand).contains(.india))
+        #expect(betaRegions(for: brand).contains(.india))
+    }
+
+    @Test func `Kia registers with its own host and app credentials`() async throws {
+        StubServer.reset(["/notifications/register": [(200, Sample.register)]])
+        let client = client(brand: .kia)
+        _ = try await client.registerDevice()
+
+        let sent = try #require(StubServer.requests.first)
+        #expect(sent.host == "prd.in-ccapi.kia.connected-car.io")
+        #expect(sent.headers["ccsp-service-id"] == "d0fe4855-7527-4be0-ab6e-a481216c705d")
+        #expect(sent.headers["ccsp-application-id"] == "00000000-69cd-4660-b75d-277ae15379dd")
+        #expect(StubServer.json(0)?["pushType"] as? String == "APNS")
+        #expect(client.configuration.deviceId == "DEVICE-2")
+    }
+
+    @Test func `Kia vehicles carry Kia market options`() throws {
+        let vehicle = try #require(try client(brand: .kia).parseVehiclesResponse(Data(Sample.vehicles.utf8)).first)
+        #expect(vehicle.marketOptions == .kiaEurope(ccs2Supported: false))
     }
 
     // MARK: Login
@@ -281,6 +302,7 @@ struct HyundaiIndiaTests {
 private final class StubServer: URLProtocol, @unchecked Sendable {
     struct Sent {
         let line: String
+        let host: String?
         let headers: [String: String]
         let body: String
     }
@@ -304,7 +326,7 @@ private final class StubServer: URLProtocol, @unchecked Sendable {
     override func startLoading() {
         let path = request.url!.path
         Self.requests.append(Sent(
-            line: "\(request.httpMethod!) \(path)", headers: request.allHTTPHeaderFields ?? [:], body: readBody()
+            line: "\(request.httpMethod!) \(path)", host: request.url?.host, headers: request.allHTTPHeaderFields ?? [:], body: readBody()
         ))
         var answer = (404, "{}")
         if let route = Self.routes.keys.first(where: { path.hasSuffix($0) }), !Self.routes[route]!.isEmpty {

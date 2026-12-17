@@ -2,14 +2,15 @@
 //  HyundaiIndiaAPIClient.swift
 //  BetterBlueKit
 //
-//  Hyundai India (Bluelink India) API Client
+//  Hyundai India (Bluelink India) and Kia India (Kia Connect India) API Client
 //  Based on KiaUvoApiIN in https://github.com/Hyundai-Kia-Connect/hyundai_kia_connect_api
 //  and https://github.com/SwapShaOnline/hkconnect, which verified these
 //  endpoints against a 2024 Creta.
 //
 //  India runs the same CCSP platform as Europe, but kept the plain
 //  email/password signin and has its own climate endpoints and status
-//  shape. Only the older, non-CCS2 protocol is implemented: there is no
+//  shape. Both brands run the same backend behind different hosts and app
+//  credentials. Only the older, non-CCS2 protocol is implemented: there is no
 //  verified reference for a CCS2 car in India.
 //
 
@@ -18,23 +19,52 @@ import Foundation
 import FoundationNetworking
 #endif
 
-// MARK: - Hyundai India API Client
+// MARK: - Brand spec
 
+/// The app credentials that differ between the two India brands.
+struct IndiaBrandSpec {
+    /// `ccsp-service-id` header, also the OAuth client id.
+    let serviceId: String
+    let serviceSecret: String
+    /// `ccsp-application-id` header and stamp message prefix.
+    let appId: String
+    /// Base64 XOR pad for the `Stamp` header.
+    let stampKey: String
+    /// `pushType` sent during device registration.
+    let pushType: String
+
+    static let hyundai = IndiaBrandSpec(
+        serviceId: "e5b3f6d0-7f83-43c9-aff3-a254db7af368",
+        serviceSecret: "5JFOCr6C24OfOzlDqZp7EwqrkL0Ww04UaxcDiE6Ud3qI5SE4",
+        appId: "5a27df80-4ca1-4154-8c09-6f4029d91cf7",
+        stampKey: "RFtoRq/vDXJmRndoZaZQyfOot7OrIqGVFj96iY2WL3yyH5Z/pUvlUhqmCxD2t+D65SQ=",
+        pushType: "GCM"
+    )
+
+    static let kia = IndiaBrandSpec(
+        serviceId: "d0fe4855-7527-4be0-ab6e-a481216c705d",
+        serviceSecret: "SHoTtXpyfbYmP3XjNA6BrtlDglypPWj920PtKBJPfleHEYpU",
+        appId: "00000000-69cd-4660-b75d-277ae15379dd",
+        stampKey: "pdfn/jCrrEcxH6Jnak/1O/DaD+HjVh0P6z/BHWNoUKQtT0aLcYwer8BxQOoiHXSyMtBV",
+        pushType: "APNS"
+    )
+}
+
+// MARK: - India API Client
+
+/// Serves Hyundai India and Kia India, switching on `configuration.brand`.
 @MainActor
 public final class HyundaiIndiaAPIClient: APIClientBase, APIClientProtocol {
 
     // MARK: - Constants
 
-    static let serviceId = "e5b3f6d0-7f83-43c9-aff3-a254db7af368"
-    static let serviceSecret = "5JFOCr6C24OfOzlDqZp7EwqrkL0Ww04UaxcDiE6Ud3qI5SE4"
-    static let appId = "5a27df80-4ca1-4154-8c09-6f4029d91cf7"
-    static let stampKey = "RFtoRq/vDXJmRndoZaZQyfOot7OrIqGVFj96iY2WL3yyH5Z/pUvlUhqmCxD2t+D65SQ="
     static let userAgent = "okhttp/3.12.0"
 
-    var baseURL: String { region.apiBaseURL(for: .hyundai) }
+    var spec: IndiaBrandSpec { brand == .kia ? .kia : .hyundai }
+    var baseURL: String { region.apiBaseURL(for: brand) }
     private var redirectURI: String { "\(baseURL)/api/v1/user/oauth2/redirect" }
 
-    public override var apiName: String { "HyundaiIndia" }
+    public override var apiName: String { brand == .kia ? "KiaIndia" : "HyundaiIndia" }
 
     private var controlToken = ""
     private var controlTokenExpiration = Date.distantPast
@@ -51,14 +81,14 @@ public final class HyundaiIndiaAPIClient: APIClientBase, APIClientProtocol {
             url: "\(baseURL)/api/v1/spa/notifications/register",
             method: .POST,
             headers: [
-                "ccsp-service-id": Self.serviceId,
-                "ccsp-application-id": Self.appId,
-                "Stamp": Self.ccspStamp(appId: Self.appId, key: Self.stampKey),
+                "ccsp-service-id": spec.serviceId,
+                "ccsp-application-id": spec.appId,
+                "Stamp": Self.ccspStamp(appId: spec.appId, key: spec.stampKey),
                 "User-Agent": Self.userAgent
             ],
             body: [
                 "pushRegId": Self.randomPushRegId(),
-                "pushType": "GCM",
+                "pushType": spec.pushType,
                 "uuid": UUID().uuidString
             ],
             requestType: .login
@@ -111,7 +141,7 @@ public final class HyundaiIndiaAPIClient: APIClientBase, APIClientProtocol {
         let query = Self.formEncode([
             ("response_type", "code"),
             ("state", "test"),
-            ("client_id", Self.serviceId),
+            ("client_id", spec.serviceId),
             ("redirect_uri", redirectURI)
         ])
         let authorize = try makeRequest("/api/v1/user/oauth2/authorize?\(query)")
@@ -130,10 +160,10 @@ public final class HyundaiIndiaAPIClient: APIClientBase, APIClientProtocol {
     }
 
     private func requestToken(_ fields: [(String, String)]) async throws -> AuthToken {
-        let credentials = Data("\(Self.serviceId):\(Self.serviceSecret)".utf8).base64EncodedString()
+        let credentials = Data("\(spec.serviceId):\(spec.serviceSecret)".utf8).base64EncodedString()
         var request = try makeRequest("/api/v1/user/oauth2/token", method: .POST)
         request.setValue("Basic \(credentials)", forHTTPHeaderField: "Authorization")
-        request.setValue(Self.ccspStamp(appId: Self.appId, key: Self.stampKey), forHTTPHeaderField: "Stamp")
+        request.setValue(Self.ccspStamp(appId: spec.appId, key: spec.stampKey), forHTTPHeaderField: "Stamp")
         request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
         request.httpBody = Data(Self.formEncode(fields).utf8)
 
@@ -170,8 +200,8 @@ public final class HyundaiIndiaAPIClient: APIClientBase, APIClientProtocol {
     func authorizedHeaders(authToken: AuthToken) -> [String: String] {
         [
             "Authorization": "Bearer \(authToken.accessToken)",
-            "ccsp-service-id": Self.serviceId,
-            "ccsp-application-id": Self.appId,
+            "ccsp-service-id": spec.serviceId,
+            "ccsp-application-id": spec.appId,
             "ccsp-device-id": configuration.deviceId ?? "",
             "User-Agent": Self.userAgent
         ]
@@ -222,7 +252,7 @@ public final class HyundaiIndiaAPIClient: APIClientBase, APIClientProtocol {
     func ensureLegacyProtocol(_ vehicle: Vehicle) throws {
         if vehicle.marketOptions?.ccs2Supported == true {
             throw APIError.featureNotSupported(
-                "This car uses Hyundai's newer CCS2 protocol, which isn't supported in India yet.",
+                "This car uses the newer CCS2 protocol, which isn't supported in India yet.",
                 apiName: apiName
             )
         }
