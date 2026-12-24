@@ -44,31 +44,31 @@ extension EuropeCCSPClient {
                 )
             }
             // Legacy (non-CCS2) cars take the v1 `control/temperature`
-            // action shape with a HEX temp code. Per upstream ApiImplType1.py
-            // (kia_uvo#1570 / BetterBlue#135), the `options` block also carries
-            // `wheelHeating`, `sideRearMirrorHeating`, and `seatHeaterVentCMD`
-            // alongside `heating1` for vehicles with heated seats/wheel.
+            // action shape with a HEX temp code. `heating1` already encodes
+            // steering wheel and rear/side-mirror heating (0/2/3/4); sending
+            // extra `wheelHeating` / `sideRearMirrorHeating` keys in `options`
+            // causes Hyundai EU's v1 gateway (e.g. IONIQ 6) to answer HTTP 502.
+            // Only attach `seatHeaterVentCMD` (with non-zero seat keys) when
+            // seat heating/ventilation is explicitly requested (BetterBlue#135).
             var legacyOptions: [String: Any] = [
                 "defrost": options.defrost,
                 "heating1": options.heatValue,
-                "igniOnDuration": options.duration,
-                "wheelHeating": options.steeringWheel,
-                "sideRearMirrorHeating": [1, 2, 4].contains(options.heatValue) ? 1 : 0
+                "igniOnDuration": options.duration
             ]
             let flSeat = convertSeatSetting(options.frontLeftSeat, options.frontLeftVentilationEnabled)
             let frSeat = convertSeatSetting(options.frontRightSeat, options.frontRightVentilationEnabled)
             let rlSeat = convertSeatSetting(options.rearLeftSeat, options.rearLeftVentilationEnabled)
             let rrSeat = convertSeatSetting(options.rearRightSeat, options.rearRightVentilationEnabled)
-            if flSeat != 0 || frSeat != 0 || rlSeat != 0 || rrSeat != 0 {
-                let (drvSeat, astSeat) = drvSeatLoc == "R"
-                    ? (frSeat, flSeat)
-                    : (flSeat, frSeat)
-                legacyOptions["seatHeaterVentCMD"] = [
-                    "drvSeatOptCmd": drvSeat,
-                    "astSeatOptCmd": astSeat,
-                    "rlSeatOptCmd": rlSeat,
-                    "rrSeatOptCmd": rrSeat
-                ]
+            let (drvSeat, astSeat) = drvSeatLoc == "R"
+                ? (frSeat, flSeat)
+                : (flSeat, frSeat)
+            var seatCmds: [String: Int] = [:]
+            if drvSeat != 0 { seatCmds["drvSeatOptCmd"] = drvSeat }
+            if astSeat != 0 { seatCmds["astSeatOptCmd"] = astSeat }
+            if rlSeat != 0 { seatCmds["rlSeatOptCmd"] = rlSeat }
+            if rrSeat != 0 { seatCmds["rrSeatOptCmd"] = rrSeat }
+            if !seatCmds.isEmpty {
+                legacyOptions["seatHeaterVentCMD"] = seatCmds
             }
             return ("control/temperature", [
                 "action": "start",
