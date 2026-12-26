@@ -558,7 +558,10 @@ extension APIClientBase {
         }
         switch status {
         case 401: return .invalidCredentials(message, apiName: apiName)
-        case 400 ..< 500 where code == 9030: return .invalidCredentials(message, apiName: apiName)
+        // 9030: token expired. 9034: session ended by the server, about four
+        // hours after login. Neither can be refreshed; only a new login helps.
+        case 400 ..< 500 where code == 9030 || code == 9034:
+            return .invalidCredentials(message, apiName: apiName)
         case 500...: return .serverError(message, apiName: apiName)
         default: return APIError(message: message, code: status, apiName: apiName)
         }
