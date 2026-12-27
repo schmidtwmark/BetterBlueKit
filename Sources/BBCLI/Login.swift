@@ -20,7 +20,7 @@ import Foundation
 /// registering one on the first run.
 ///
 /// The registration must go through `registerDevice()` rather than
-/// minting a UUID locally, because the two European clients OVERRIDE it
+/// minting a UUID locally, because the European clients OVERRIDE it
 /// to POST `notifications/register` and adopt the id the SERVER issues.
 /// That id is then sent as `ccsp-device-id` on every request and inside
 /// every command body, so a locally-invented one fails there (resCode
@@ -94,6 +94,8 @@ func performLogin(state: CLIState) async throws {
         print("Genesis Canada beta: sign-in, vehicles, status, lock/unlock, and gas climate. Other operations remain unverified.")
     } else if brand == .genesis, region == .usa {
         print("Genesis USA beta: uses the Hyundai USA API with brandIndicator G. Not yet verified against a live account.")
+    } else if brand == .genesis, region == .europe {
+        print("Genesis Europe beta: sign-in and status follow hyundai_kia_connect_api. Commands are unverified.")
     }
     if state.redactPII == false {
         print("⚠️  PII redaction disabled - sensitive data will be visible in logs")

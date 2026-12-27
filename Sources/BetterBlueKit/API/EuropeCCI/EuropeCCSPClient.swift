@@ -2,10 +2,10 @@
 //  EuropeCCSPClient.swift
 //  BetterBlueKit
 //
-//  The shared client flows for the European CCSP backends. Hyundai EU and
-//  Kia EU are the same platform behind different hosts and OAuth clients —
-//  hyundai_kia_connect_api serves both brands from a single implementation,
-//  and before this file existed the two Swift clients were line-for-line
+//  The shared client flows for the European CCSP backends. The brands are
+//  the same platform behind different hosts and OAuth clients —
+//  hyundai_kia_connect_api serves them all from a single implementation,
+//  and before this file existed the Hyundai and Kia clients were line-for-line
 //  clones that had to be fixed in pairs (the PIN/control-token logging fix
 //  landed twice; the 2026-08 WAF response landed twice). Everything that
 //  varies per brand rides in `EuropeCCSPBrandSpec`; everything that doesn't

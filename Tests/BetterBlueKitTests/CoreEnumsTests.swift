@@ -86,7 +86,7 @@ struct CoreEnumsTests {
     @Test func `Region API base URL for Genesis`() {
         #expect(Region.canada.apiBaseURL(for: .genesis) == "https://genesisconnect.ca")
         #expect(Region.usa.apiBaseURL(for: .genesis) == "https://api.telematics.hyundaiusa.com")
-        #expect(Region.europe.apiBaseURL(for: .genesis).isEmpty)
+        #expect(Region.europe.apiBaseURL(for: .genesis) == "https://prd-eu-ccapi.genesis.com")
     }
 
     @Test("Region apiBaseURL returns correct URLs for Hyundai")

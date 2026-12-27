@@ -3,7 +3,7 @@
 //  BetterBlueKit
 //
 //  RSA + encoding plumbing for the European IDPConnect signin, shared by
-//  the Kia and Hyundai EU clients (moved up from the Kia-only extension
+//  the European clients (moved up from the Kia-only extension
 //  when the OneApp/CCI flow made it brand-independent).
 //
 

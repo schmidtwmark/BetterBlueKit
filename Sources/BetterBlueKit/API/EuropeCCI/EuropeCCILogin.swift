@@ -2,14 +2,14 @@
 //  EuropeCCILogin.swift
 //  BetterBlueKit
 //
-//  OneApp/CCI password login for the European Hyundai and Kia clients.
+//  OneApp/CCI password login for the European clients.
 //
 //  Since 2026-08-11 the IDPConnect WAF rejects the legacy authorize/signin
 //  flow by client_id ("abusing request", HTTP 400) — see
 //  hyundai_kia_connect_api #1273 / #1277, which this ports. The OneApp
 //  client_id is not on the block list; its signin code is exchanged at
 //  cci-api-eu.{brand}.com for a CCI token set, and the CCI token is then
-//  exchanged for a CCS token that the legacy ccapi:8080 vehicle endpoints
+//  exchanged for a CCS token that the legacy ccapi vehicle endpoints
 //  accept as a normal Bearer access token.
 //
 //  Legacy 48-character refresh tokens still work against the old
@@ -89,6 +89,20 @@ struct EuropeCCIConfig {
         fingerprintClientName: "KiaEU",
         brandLabel: "Kia",
         fingerprintKey: ["yb4Z1n2nlKe", "ukNilE7QEdb", "KB34nStPVa"]
+    )
+
+    static let genesis = EuropeCCIConfig(
+        idpHost: "https://idpconnect-eu.genesis.com",
+        oneAppClientId: "50e3b8b0-ced5-43b7-8a42-f86ac92fe50e",
+        oneAppRedirectURI: "https://oneapp.genesis.com/redirect",
+        cciBaseURL: "https://cci-api-eu.genesis.com",
+        packageId: "com.genesis.oneapp.eu",
+        clientName: "genesis",
+        clientOSVersion: "18.7",
+        notificationProvider: "APNS",
+        fingerprintClientName: "GenesisEU",
+        brandLabel: "Genesis",
+        fingerprintKey: ["SGcyufLERcZ", "g8d7THY41KO", "8l1fHRfZZb"]
     )
 }
 
@@ -178,7 +192,7 @@ private func makeIsolatedLoginSessions(
 extension APIClientBase {
 
     /// Full password login via the OneApp/CCI flow. Returns an `AuthToken`
-    /// whose `accessToken` is the CCS token (valid on the legacy ccapi:8080
+    /// whose `accessToken` is the CCS token (valid on the legacy ccapi
     /// endpoints) and whose `refreshToken` is the encoded CCI token set.
     func cciPasswordLogin(config: EuropeCCIConfig) async throws -> AuthToken {
         let (authorizeSession, signinSession) = makeIsolatedLoginSessions(from: urlSession.configuration)
@@ -395,7 +409,7 @@ extension APIClientBase {
     }
 
     /// Step 5: exchange the CCI access token for a CCS token, which the
-    /// legacy ccapi:8080 endpoints accept as a Bearer access token.
+    /// legacy ccapi endpoints accept as a Bearer access token.
     /// `expiresTime` is a TTL in seconds (86400 = 24h), not an epoch.
     private func cciExchangeCCSToken(
         config: EuropeCCIConfig, set: CCITokenSet

@@ -61,7 +61,9 @@ private func createGenesisClient(configuration: APIClientConfiguration) throws -
         return HyundaiUSAAPIClient(configuration: configuration)
     case .canada:
         return GenesisCanadaAPIClient(configuration: configuration)
-    case .europe, .australia, .china, .india:
+    case .europe:
+        return GenesisEuropeAPIClient(configuration: configuration)
+    case .australia, .china, .india:
         throw APIError.regionNotSupported(
             "\(Brand.genesis.displayName) is not yet supported in \(configuration.region.rawValue)"
         )
@@ -94,7 +96,7 @@ public func supportedRegions(for brand: Brand) -> [Region] {
     case .kia:
         return [.usa, .europe]
     case .genesis:
-        return [.usa, .canada]
+        return [.usa, .canada, .europe]
     case .fake:
         return Region.allCases
     }
@@ -107,7 +109,7 @@ public func betaRegions(for brand: Brand) -> [Region] {
     case .kia:
         return [.europe]
     case .genesis:
-        return [.usa, .canada]
+        return [.usa, .canada, .europe]
     default: return []
     }
 }
@@ -119,7 +121,7 @@ public func betaRegions(for brand: Brand) -> [Region] {
 /// Today the gating is hardcoded:
 ///   - Hyundai USA / Canada / EU
 ///   - Kia EU
-///   - Genesis USA / Canada
+///   - Genesis USA / Canada / EU
 ///
 /// Kia USA and Fake authenticate without a PIN.
 public func requiresPin(brand: Brand, region: Region) -> Bool {
@@ -129,7 +131,8 @@ public func requiresPin(brand: Brand, region: Region) -> Bool {
          (.hyundai, .europe),
          (.kia, .europe),
          (.genesis, .usa),
-         (.genesis, .canada):
+         (.genesis, .canada),
+         (.genesis, .europe):
         return true
     default:
         return false

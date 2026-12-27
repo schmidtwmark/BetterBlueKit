@@ -38,7 +38,7 @@ If none of the below fixes your issue, [open a GitHub issue](https://github.com/
 | Kia — Australia | ❌ |
 | Genesis — USA | ✅ beta |
 | Genesis — Canada | ✅ beta |
-| Genesis — Europe | ❌ |
+| Genesis — Europe | ✅ beta (not yet tested on a real car) |
 | China / India | ❌ |
 
 Unsupported regions are open for contributions on [BetterBlueKit](https://github.com/schmidtwmark/BetterBlueKit).

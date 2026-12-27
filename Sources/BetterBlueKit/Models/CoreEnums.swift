@@ -83,8 +83,8 @@ public enum Region: String, CaseIterable, Codable, Sendable {
     case usa = "US", canada = "CA", europe = "EU"
     case australia = "AU", china = "CN", india = "IN"
 
-    /// Genesis is configured for Canada (its own host) and the USA (the
-    /// Hyundai USA host — the two brands share one US backend).
+    /// Genesis is configured for Canada and Europe (its own hosts) and the
+    /// USA (the Hyundai USA host — the two brands share one US backend).
     public func apiBaseURL(for brand: Brand) -> String {
         switch brand {
         case .hyundai:
@@ -95,6 +95,7 @@ public enum Region: String, CaseIterable, Codable, Sendable {
             switch self {
             case .canada: return "https://genesisconnect.ca"
             case .usa: return Brand.hyundaiBaseUrl(region: .usa)
+            case .europe: return "https://prd-eu-ccapi.genesis.com"
             default: return ""
             }
         case .fake:
