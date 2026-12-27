@@ -46,7 +46,7 @@ If none of the below fixes your issue, [open a GitHub issue](https://github.com/
 | Genesis — USA | ✅ beta |
 | Genesis — Canada | ✅ beta |
 | Genesis — Australia | ✅ beta (not yet tested on a real car) |
-| Genesis — Europe | ❌ |
+| Genesis — Europe | ✅ beta (not yet tested on a real car) |
 | Genesis — China | ❌ |
 
 Unsupported regions are open for contributions on [BetterBlueKit](https://github.com/schmidtwmark/BetterBlueKit).

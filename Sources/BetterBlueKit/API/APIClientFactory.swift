@@ -71,9 +71,11 @@ private func createGenesisClient(configuration: APIClientConfiguration) throws -
         return HyundaiUSAAPIClient(configuration: configuration)
     case .canada:
         return GenesisCanadaAPIClient(configuration: configuration)
+    case .europe:
+        return GenesisEuropeAPIClient(configuration: configuration)
     case .australia:
         return HyundaiAustraliaAPIClient(configuration: configuration)
-    case .europe, .china, .india, .newZealand, .japan, .brazil:
+    case .china, .india, .newZealand, .japan, .brazil:
         throw APIError.regionNotSupported(
             "\(Brand.genesis.displayName) is not yet supported in \(configuration.region.rawValue)"
         )
@@ -116,7 +118,7 @@ public func supportedRegions(for brand: Brand) -> [Region] {
     case .kia:
         return [.usa, .europe, .india, .australia, .newZealand, .china]
     case .genesis:
-        return [.usa, .canada, .australia]
+        return [.usa, .canada, .europe, .australia]
     case .fake:
         return Region.allCases
     }
@@ -129,7 +131,7 @@ public func betaRegions(for brand: Brand) -> [Region] {
     case .kia:
         return [.europe, .india, .australia, .newZealand, .china]
     case .genesis:
-        return [.usa, .canada, .australia]
+        return [.usa, .canada, .europe, .australia]
     default: return []
     }
 }
@@ -141,7 +143,7 @@ public func betaRegions(for brand: Brand) -> [Region] {
 /// Today the gating is hardcoded:
 ///   - Hyundai USA / Canada / EU / India / Australia / Japan / China
 ///   - Kia EU / India / Australia / New Zealand / China
-///   - Genesis USA / Canada / Australia
+///   - Genesis USA / Canada / EU / Australia
 ///
 /// Kia USA and Fake authenticate without a PIN. Hyundai Brazil needs none
 /// either: it has no remote commands yet, so nothing there uses one.
@@ -161,6 +163,7 @@ public func requiresPin(brand: Brand, region: Region) -> Bool {
          (.kia, .china),
          (.genesis, .usa),
          (.genesis, .canada),
+         (.genesis, .europe),
          (.genesis, .australia):
         return true
     default:

@@ -14,7 +14,7 @@
 //      seen — and a new device is exactly what an MFA challenge is for.
 //
 //      The id still has to come from `registerDevice()` on the first run,
-//      NOT from a UUID minted here: the two European clients override it
+//      NOT from a UUID minted here: the European clients override it
 //      to POST `notifications/register` and adopt a SERVER-issued id,
 //      which they then send as `ccsp-device-id` on every request. What
 //      this store adds is persisting that id and handing it back through

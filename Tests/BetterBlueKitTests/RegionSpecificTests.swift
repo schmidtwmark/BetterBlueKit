@@ -425,6 +425,7 @@ struct RegionSpecificTests {
         #expect(requiresPin(brand: .kia, region: .china))
         #expect(requiresPin(brand: .genesis, region: .canada))
         #expect(requiresPin(brand: .genesis, region: .usa))
+        #expect(requiresPin(brand: .genesis, region: .europe))
 
         // PIN-not-required combinations
         #expect(!requiresPin(brand: .kia, region: .usa))
@@ -440,7 +441,6 @@ struct RegionSpecificTests {
     @MainActor func testAPIClientCreationForUnsupportedRegions() {
         let unsupportedConfigs: [(Region, Brand)] = [
             (.canada, .kia),
-            (.europe, .genesis),
             (.china, .genesis),
             (.india, .genesis),
             (.japan, .kia),

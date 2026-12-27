@@ -161,7 +161,7 @@ func printUsage() {
       -rt, --token <token>      Account refresh token (optional, no password in case of use needed)
       --pin <pin>               Vehicle PIN (required for Hyundai except BR, Kia EU/IN/AU/NZ/CN, and Genesis)
       -b, --brand <brand>       Brand: 'hyundai', 'kia', or 'genesis' (default: hyundai)
-      -r, --region <region>     Region: 'US', 'CA', 'EU', 'IN', 'AU', 'NZ', 'JP', 'CN', 'BR' (default: US; Genesis: US/CA/AU; JP/BR: Hyundai)
+      -r, --region <region>     Region: 'US', 'CA', 'EU', 'IN', 'AU', 'NZ', 'JP', 'CN', 'BR' (default: US; Genesis: US/CA/EU/AU; JP/BR: Hyundai)
       --no-redaction            Disable PII redaction in HTTP logs
       --forget                  Discard the saved session for this account and log in fresh
       -h, --help                Show this help message
@@ -819,6 +819,8 @@ func parseVehicles(client: any APIClientProtocol, data: Data, options: ParseOpti
         return try hyundaiEurope.parseVehiclesResponse(data)
     } else if let kiaEurope = client as? KiaEuropeAPIClient {
         return try kiaEurope.parseVehiclesResponse(data)
+    } else if let genesisEurope = client as? GenesisEuropeAPIClient {
+        return try genesisEurope.parseVehiclesResponse(data)
     } else if let hyundaiIndia = client as? HyundaiIndiaAPIClient {
         return try hyundaiIndia.parseVehiclesResponse(data)
     } else if let australia = client as? HyundaiAustraliaAPIClient {
@@ -848,6 +850,8 @@ func parseVehicleStatus(client: any APIClientProtocol, data: Data, vehicle: Vehi
         return try hyundaiEurope.parseVehicleStatusResponse(data, nil, for: vehicle)
     } else if let kiaEurope = client as? KiaEuropeAPIClient {
         return try kiaEurope.parseVehicleStatusResponse(data, nil, for: vehicle)
+    } else if let genesisEurope = client as? GenesisEuropeAPIClient {
+        return try genesisEurope.parseVehicleStatusResponse(data, nil, for: vehicle)
     } else if let hyundaiIndia = client as? HyundaiIndiaAPIClient {
         return try hyundaiIndia.parseVehicleStatusResponse(data, for: vehicle)
     } else if let australia = client as? HyundaiAustraliaAPIClient {
