@@ -31,6 +31,9 @@ public class CCSPPasswordClient: APIClientBase {
     /// repeatedly and can't lock the account. The app builds a new client
     /// when the user edits their PIN.
     private var pinRejected = false
+    /// The PIN exchange in progress. Overlapping commands wait for it, so
+    /// together they use one of the account's few PIN attempts.
+    private var pinExchange: Task<(token: String, expiration: Date), Error>?
 
     // MARK: - Device registration
 
@@ -57,7 +60,7 @@ public class CCSPPasswordClient: APIClientBase {
         }
         configuration = configuration.with(deviceId: deviceId)
         // Control tokens are bound to the device id that obtained them.
-        controlToken = ""
+        resetControlToken()
         return deviceId
     }
 
@@ -129,7 +132,7 @@ public class CCSPPasswordClient: APIClientBase {
         let (data, _) = try await performLoggedRequest(request, requestType: .login)
         let token = try parseAuthToken(data)
         // A control token belongs to the session that requested it.
-        controlToken = ""
+        resetControlToken()
         configuration = configuration.with(refreshToken: token.refreshToken)
         return token
     }
@@ -268,12 +271,36 @@ public class CCSPPasswordClient: APIClientBase {
         }
     }
 
+    /// Forgets the control token, and any exchange still running for the old
+    /// device id or session, so later commands start their own.
+    private func resetControlToken() {
+        controlToken = ""
+        pinExchange = nil
+    }
+
     /// Exchanges the PIN for a short-lived control token, reusing the
     /// current one until shortly before it expires.
     private func validControlToken(authToken: AuthToken) async throws -> String {
         if !controlToken.isEmpty, Date() < controlTokenExpiration.addingTimeInterval(-30) {
             return controlToken
         }
+        if let pinExchange { return try await pinExchange.value.token }
+        // Read now, not in the task: the command's headers already carry this
+        // device id, and it can change before the task starts.
+        let deviceId = configuration.deviceId ?? ""
+        let headers = authorizedHeaders(authToken: authToken)
+        let exchange = Task { try await exchangePin(deviceId: deviceId, headers: headers) }
+        pinExchange = exchange
+        defer { if pinExchange == exchange { pinExchange = nil } }
+        let (token, expiration) = try await exchange.value
+        // A token from before a reset serves only the commands that waited for it.
+        if pinExchange == exchange { (controlToken, controlTokenExpiration) = (token, expiration) }
+        return token
+    }
+
+    private func exchangePin(
+        deviceId: String, headers: [String: String]
+    ) async throws -> (token: String, expiration: Date) {
         let pinError = "\(brand.displayName) rejected the PIN. Check it in your account settings."
         guard !pin.isEmpty, !pinRejected else {
             throw APIError.invalidPin(pinError, apiName: apiName)
@@ -284,11 +311,15 @@ public class CCSPPasswordClient: APIClientBase {
             json = try await performJSONRequest(
                 url: "\(baseURL)/api/v1/user/pin?token=",
                 method: .PUT,
-                headers: authorizedHeaders(authToken: authToken),
-                body: ["deviceId": configuration.deviceId ?? "", "pin": pin],
+                headers: headers,
+                body: ["deviceId": deviceId, "pin": pin],
                 requestType: .sendCommand
             ).1
-        } catch let error as APIError where error.errorType == .general && [400, 403].contains(error.code) {
+        } catch let error as APIError where error.errorType == .general && [400, 403].contains(error.code)
+            && [nil, "4003"].contains(error.userInfo?["resCode"]) {
+            // 4003 refuses the PIN. Europe's server sends it as an `errCode`
+            // (kia_uvo#1337), which never reaches `userInfo`. Any other
+            // `resCode` is some other fault, not the PIN's.
             pinRejected = true
             throw APIError.invalidPin(pinError, apiName: apiName)
         }
@@ -297,8 +328,6 @@ public class CCSPPasswordClient: APIClientBase {
             pinRejected = true
             throw APIError.invalidPin(pinError, apiName: apiName)
         }
-        controlToken = token
-        controlTokenExpiration = Date().addingTimeInterval(lifetime)
-        return token
+        return (token, Date().addingTimeInterval(lifetime))
     }
 }

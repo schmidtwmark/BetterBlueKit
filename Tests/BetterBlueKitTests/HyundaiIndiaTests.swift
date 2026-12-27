@@ -39,6 +39,14 @@ private enum Sample {
     static let token = #"{"access_token":"access-1","token_type":"Bearer","refresh_token":"refresh-1","expires_in":3600}"#
     static let register = #"{"retCode":"S","resMsg":{"deviceId":"DEVICE-2"}}"#
     static let controlToken = #"{"controlToken":"control-1","expiresTime":600}"#
+    /// What Europe's server, on the same platform, answers a wrong PIN
+    /// (kia_uvo#1337). `remainCount` is the number of attempts left.
+    static let wrongPin = """
+    {"errId":"1","errCode":"4003","errMsg":"Invalid values","errBody":{"remainCount":3,"remainTime":300}}
+    """
+    /// The same refusal as a `resCode`. Not captured anywhere, but
+    /// hyundai_kia_connect_api's EU_ERROR_CODE_TABLE.md lists 4003 as InvalidPin.
+    static let wrongPinResCode = #"{"retCode":"F","resCode":"4003","resMsg":"Invalid PIN"}"#
     static let accepted = #"{"retCode":"S","resCode":"0000","resMsg":null,"msgId":"cmd-1"}"#
     static let badDevice = #"{"retCode":"F","resCode":"4002","resMsg":"Invalid request body"}"#
 }
@@ -272,8 +280,9 @@ extension StubServerSuites {
             #expect(StubServer.requests[1].headers["AuthorizationCCSP"] == "Bearer control-1")
         }
 
-        @Test func `Rejected PIN is never sent twice`() async {
-            StubServer.reset(["/user/pin": [(400, #"{"errMsg":"Invalid PIN"}"#)]])
+        @Test(arguments: [Sample.wrongPin, Sample.wrongPinResCode])
+        func `Rejected PIN is never sent twice`(refusal: String) async {
+            StubServer.reset(["/user/pin": [(400, refusal)]])
             let client = client()
             for _ in 0..<2 {
                 let error = await #expect(throws: APIError.self) {
@@ -282,6 +291,76 @@ extension StubServerSuites {
                 #expect(error?.errorType == .invalidPin)
             }
             #expect(StubServer.paths == ["PUT /api/v1/user/pin"])
+        }
+
+        @Test func `Overlapping commands send the PIN once`() async throws {
+            StubServer.reset([
+                "/user/pin": [(200, Sample.controlToken)],
+                "/control/engine": [(200, Sample.accepted), (200, Sample.accepted)]
+            ])
+            let (client, car, token) = (client(), creta(), token)
+            async let first: Void = client.sendCommand(for: car, command: .stopClimate, authToken: token)
+            async let second: Void = client.sendCommand(for: car, command: .stopClimate, authToken: token)
+            _ = try await (first, second)
+            #expect(StubServer.paths.filter { $0 == "PUT /api/v1/user/pin" }.count == 1)
+        }
+
+        /// Answer number n to the PIN request holds token `control-n`.
+        private let numberedTokens = (1...3).map { (200, #"{"controlToken":"control-\#($0)","expiresTime":600}"#) }
+
+        /// Control tokens are bound to a device id, so every climate stop must
+        /// send an id and a `numberedTokens` token that belong together.
+        private func expectMatchingControlTokens() {
+            let issued = StubServer.requests.filter { $0.line == "PUT /api/v1/user/pin" }.enumerated()
+                .map { [$1.headers["ccsp-device-id"], "Bearer control-\($0 + 1)"] }
+            for stop in StubServer.requests where stop.line.hasSuffix("/control/engine") {
+                #expect(issued.contains([stop.headers["ccsp-device-id"], stop.headers["Authorization"]]))
+            }
+        }
+
+        @Test func `Overlapping commands that both re-register don't share a control token`() async throws {
+            StubServer.reset([
+                "/user/pin": [(400, Sample.badDevice)] + numberedTokens[1...],
+                "/notifications/register": [
+                    (200, Sample.register), (200, #"{"retCode":"S","resMsg":{"deviceId":"DEVICE-3"}}"#)
+                ],
+                "/control/engine": [(200, Sample.accepted), (200, Sample.accepted)]
+            ])
+            let (client, car, token) = (client(), creta(), token)
+            async let first: Void = client.sendCommand(for: car, command: .stopClimate, authToken: token)
+            async let second: Void = client.sendCommand(for: car, command: .stopClimate, authToken: token)
+            _ = try await (first, second)
+            expectMatchingControlTokens()
+        }
+
+        @Test func `A control token for the previous device id isn't reused`() async throws {
+            StubServer.reset([
+                "/user/pin": numberedTokens,
+                "/notifications/register": [(200, Sample.register)],
+                "/control/engine": [(200, Sample.accepted), (200, Sample.accepted)]
+            ])
+            let (client, car, token) = (client(), creta(), token)
+            async let first: Void = client.sendCommand(for: car, command: .stopClimate, authToken: token)
+            // The id changes while the first command waits for its control token.
+            _ = try await client.registerDevice()
+            try await first
+            try await client.sendCommand(for: car, command: .stopClimate, authToken: token)
+            expectMatchingControlTokens()
+        }
+
+        @Test func `Server fault on the PIN request isn't taken for a wrong PIN`() async throws {
+            StubServer.reset([
+                "/user/pin": [
+                    (400, #"{"retCode":"F","resCode":"9100","resMsg":"Internal error"}"#), (200, Sample.controlToken)
+                ],
+                "/control/engine": [(200, Sample.accepted)]
+            ])
+            let client = client()
+            let error = await #expect(throws: APIError.self) {
+                try await client.sendCommand(for: creta(), command: .stopClimate, authToken: token)
+            }
+            #expect(error?.errorType == .general)
+            try await client.sendCommand(for: creta(), command: .stopClimate, authToken: token)
         }
 
         @Test func `Invalid device id re-registers and retries once`() async throws {

@@ -94,12 +94,12 @@ extension APIClientBase {
         case "5921": // No data found yet
             throw APIError(
                 message: "No data available from the vehicle yet. Try refreshing in a moment.",
-                code: 400, apiName: apiName
+                code: 400, apiName: apiName, userInfo: ["resCode": resCode]
             )
         default:
             throw APIError(
                 message: "Server returned \(resCode): \(resMsg)",
-                code: 400, apiName: apiName
+                code: 400, apiName: apiName, userInfo: ["resCode": resCode]
             )
         }
     }
