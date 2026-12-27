@@ -159,7 +159,7 @@ func printUsage() {
       -u, --username <email>    Account username/email
       -p, --password <pass>     Account password
       -rt, --token <token>      Account refresh token (optional, no password in case of use needed)
-      --pin <pin>               Vehicle PIN (required for Hyundai except BR, Kia EU/IN/AU/NZ/CN, and Genesis)
+      --pin <pin>               Vehicle PIN (required for Hyundai except BR, Kia except US, and Genesis)
       -b, --brand <brand>       Brand: 'hyundai', 'kia', or 'genesis' (default: hyundai)
       -r, --region <region>     Region: 'US', 'CA', 'EU', 'IN', 'AU', 'NZ', 'JP', 'CN', 'BR' (default: US; Genesis: US/CA/EU/AU; JP/BR: Hyundai)
       --no-redaction            Disable PII redaction in HTTP logs

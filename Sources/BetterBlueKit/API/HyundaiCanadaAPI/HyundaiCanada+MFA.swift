@@ -55,7 +55,7 @@ extension HyundaiCanadaAPIClient {
     /// `sendotp` / `genmfatkn` calls, then throws `requiresMFA` so the
     /// existing iOS MFA UI can pick up the challenge.
     func beginMFAFlow() async throws {
-        BBLogger.info(.mfa, "HyundaiCanada: OTP required (errorCode 7110), starting MFA flow")
+        BBLogger.info(.mfa, "\(apiName): OTP required (errorCode 7110), starting MFA flow")
 
         let (data, _, _) = try await performJSONRequest(
             url: "\(apiBaseURL)/mfa/selverifmeth",
@@ -208,9 +208,10 @@ extension HyundaiCanadaAPIClient {
         // expired or any other validation step trips. Surface it as
         // an invalid-credentials error so the iOS UI shows "Try
         // again or request a new code" instead of the cryptic raw
-        // server text.
+        // server text. 7549 has come back here as well, with no text at
+        // all (hyundai_kia_connect_api#1169).
         if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-           canadaErrorCode(in: json) == "7999" {
+           ["7549", "7999"].contains(canadaErrorCode(in: json)) {
             throw APIError.invalidCredentials(
                 "Verification rejected. Try again or request a new code.",
                 apiName: apiName

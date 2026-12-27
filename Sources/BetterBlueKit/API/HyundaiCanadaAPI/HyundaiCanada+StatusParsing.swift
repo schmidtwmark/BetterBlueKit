@@ -289,17 +289,17 @@ extension HyundaiCanadaAPIClient {
     ) -> VehicleStatus.TirePressureWarning? {
         guard let tireData = statusData["tirePressureLamp"] as? [String: Any] else { return nil }
 
-        func warning(_ long: String, _ short: String) -> Bool {
-            let value: Int = extractNumber(from: tireData[long]) ?? extractNumber(from: tireData[short]) ?? 0
-            return value != 0
+        func lampOn(_ key: String) -> Bool {
+            parseBoolOrInt(tireData[key]) ?? false
         }
 
+        // Many cars send the `All` lamp alone (kia_uvo#592, #881).
         return VehicleStatus.TirePressureWarning(
-            frontLeft: warning("tirePressureWarningLampFrontLeft", "frontLeft"),
-            frontRight: warning("tirePressureWarningLampFrontRight", "frontRight"),
-            rearLeft: warning("tirePressureWarningLampRearLeft", "rearLeft"),
-            rearRight: warning("tirePressureWarningLampRearRight", "rearRight"),
-            all: warning("tirePressureWarningLampAll", "all")
+            frontLeft: lampOn("tirePressureLampFL"),
+            frontRight: lampOn("tirePressureLampFR"),
+            rearLeft: lampOn("tirePressureLampRL"),
+            rearRight: lampOn("tirePressureLampRR"),
+            all: lampOn("tirePressureLampAll")
         )
     }
 

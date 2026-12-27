@@ -12,14 +12,14 @@ body:
     id: brand-region
     attributes:
       label: Brand and region
-      placeholder: Kia — Canada
+      placeholder: Kia — South Korea
     validations:
       required: true
   - type: input
     id: official-app
     attributes:
       label: Official app you use today
-      placeholder: Kia Connect (Canada)
+      placeholder: Kia Connect (South Korea)
     validations:
       required: true
   - type: textarea

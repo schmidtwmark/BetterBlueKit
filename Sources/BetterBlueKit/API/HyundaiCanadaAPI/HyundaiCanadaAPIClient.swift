@@ -2,13 +2,16 @@
 //  HyundaiCanadaAPIClient.swift
 //  BetterBlueKit
 //
-//  Hyundai Canada API Client
+//  Hyundai Canada API Client, also serving Kia Canada (beta)
 //
 
 import Foundation
 
 // MARK: - Hyundai Canada API Client
 
+/// Kia Canada (kiaconnect.ca) runs the same `tods` JSON API as Hyundai
+/// Canada with the same client credentials, so this client serves both and
+/// switches the host and a few request headers on `brand`.
 @MainActor
 public final class HyundaiCanadaAPIClient: APIClientBase, APIClientProtocol {
 
@@ -23,6 +26,9 @@ public final class HyundaiCanadaAPIClient: APIClientBase, APIClientProtocol {
     // alongside `from: SPA` mismatches the app channel expected by Hyundai Canada
     // endpoints like `evc/setsoc` (BetterBlue#113).
     static let userAgent = "okhttp/4.12.0"
+    /// Kia Canada's web portal expects a browser (see `kiaPortalHeaders`).
+    static let kiaUserAgent = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 "
+        + "(KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36"
 
     /// Stable per-account device ID. Hyundai Canada's anti-fraud
     /// challenge fires every time a "new device" logs in — using a
@@ -79,22 +85,22 @@ public final class HyundaiCanadaAPIClient: APIClientBase, APIClientProtocol {
     /// dance under the hood.
     var mfaCompletedAuthToken: AuthToken?
 
-    var baseURL: String { region.apiBaseURL(for: .hyundai) }
+    var baseURL: String { region.apiBaseURL(for: brand) }
     var apiBaseURL: String { "\(baseURL)/tods/api" }
-    var apiHost: String { "mybluelink.ca" }
 
-    public override var apiName: String { "HyundaiCanada" }
+    public override var apiName: String { brand == .kia ? "KiaCanada" : "HyundaiCanada" }
 
     // MARK: - APIClientProtocol Implementation
 
     // Declared here rather than in `+MFA` so one list covers every
     // optional capability the Canada client implements.
     public func optionalFeaturesSupported() -> [OptionalAPIFeature] {
-        [.mfa, .surroundView, .surroundViewCapture]
+        // Surround view over Kia's web-portal profile is unverified.
+        brand == .kia ? [.mfa] : [.mfa, .surroundView, .surroundViewCapture]
     }
 
     public func login() async throws -> AuthToken {
-        BBLogger.info(.auth, "HyundaiCanada: starting login")
+        BBLogger.info(.auth, "\(apiName): starting login")
 
         let (data, _, _) = try await performJSONRequest(
             url: "\(apiBaseURL)/v2/login",
@@ -156,7 +162,7 @@ public final class HyundaiCanadaAPIClient: APIClientBase, APIClientProtocol {
         do {
             _ = try parseCanadaVehicleStatusResponse(statusData, for: vehicle)
         } catch {
-            BBLogger.debug(.api, "HyundaiCanada: parsing status payload failed: \(error)")
+            BBLogger.debug(.api, "\(apiName): parsing status payload failed: \(error)")
             if let apiError = error as? APIError,
                apiError.errorType == .invalidCredentials || apiError.errorType == .concurrentRequest {
                 throw apiError
@@ -214,7 +220,7 @@ public final class HyundaiCanadaAPIClient: APIClientBase, APIClientProtocol {
         let shouldFetch = movedSinceLastFetch
             || ((cachedLocation == nil || freshOdometer == nil) && attemptDue)
 
-        guard shouldFetch else {
+        guard shouldFetch, Self.refusedPins[accountId] != pin else {
             guard let cachedLocation else { return data }
             return injectCoordinates(cachedLocation, into: data)
         }
@@ -241,7 +247,7 @@ public final class HyundaiCanadaAPIClient: APIClientBase, APIClientProtocol {
             }
             return injectCoordinates(location, into: data)
         } catch {
-            BBLogger.debug(.api, "HyundaiCanada: failed injecting location: \(error)")
+            BBLogger.debug(.api, "\(apiName): failed injecting location: \(error)")
             guard let cachedLocation else { return data }
             return injectCoordinates(cachedLocation, into: data)
         }
@@ -306,17 +312,25 @@ public final class HyundaiCanadaAPIClient: APIClientBase, APIClientProtocol {
         vehicle: Vehicle,
         requestType: HTTPRequestType = .sendCommand
     ) async throws -> String {
-        // Upstream sends the vehicleId header on `vrfypin` too.
+        // Hyundai sends the vehicleId header on `vrfypin` too; Kia sends
+        // the access token only, as both references do.
         let (data, _, _) = try await performJSONRequest(
             url: "\(apiBaseURL)/vrfypin",
             method: .POST,
-            headers: authorizedHeaders(authToken: authToken, vehicleId: vehicle.regId),
+            headers: authorizedHeaders(authToken: authToken, vehicleId: brand == .kia ? nil : vehicle.regId),
             body: ["pin": pin],
             requestType: requestType,
             vin: vehicle.vin
         )
 
-        return try parseCommandAuthResponse(data)
+        do {
+            let authCode = try parseCommandAuthResponse(data)
+            Self.refusedPins[accountId] = nil
+            return authCode
+        } catch let error as APIError where error.errorType == .invalidPin {
+            Self.refusedPins[accountId] = pin
+            throw error
+        }
     }
 
     private func sendCommandRequest(
@@ -373,7 +387,13 @@ public final class HyundaiCanadaAPIClient: APIClientBase, APIClientProtocol {
         authCode: String,
         useRemoteControl: Bool
     ) async throws {
-        let headers = authorizedHeaders(authToken: authToken, vehicleId: vehicle.regId, pAuth: authCode)
+        var headers = authorizedHeaders(authToken: authToken, vehicleId: vehicle.regId, pAuth: authCode)
+        if case .setTargetSOC = command, brand == .kia {
+            // Known gap: generation-3 Kias (EV9, EV3) reject `evc/setsoc` with
+            // 6454. The `v2/ev/reserv/socset` replacement is not ported while
+            // it is only in an unmerged upstream PR tested on one car.
+            headers = applyingKiaChargeLimitHeaders(to: headers)
+        }
 
         let (data, _, _) = try await performJSONRequest(
             url: "\(apiBaseURL)/\(commandPath(for: command, vehicle: vehicle))",

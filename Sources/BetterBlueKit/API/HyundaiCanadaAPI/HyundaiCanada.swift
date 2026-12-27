@@ -2,7 +2,7 @@
 //  HyundaiCanada.swift
 //  BetterBlueKit
 //
-//  Hyundai Canada shared helpers
+//  Hyundai Canada shared helpers, also used for Kia Canada
 //
 
 import Foundation
@@ -14,6 +14,11 @@ extension HyundaiCanadaAPIClient {
 
     // MARK: - Headers
 
+    /// The default header profile for the client's brand.
+    func headers() -> [String: String] {
+        brand == .kia ? kiaPortalHeaders() : hyundaiAppHeaders()
+    }
+
     /// Clean mobile-app header profile matching hyundai_kia_connect_api's
     /// `_CA_APP_HEADERS` (myHyundai CA 2.0.47, PR #1543 / kia_uvo#2054):
     /// `from: SPA` + `okhttp/4.12.0` + stable per-account `deviceid` (which
@@ -21,7 +26,7 @@ extension HyundaiCanadaAPIClient {
     /// with no web-portal `Origin`/`Referer`/`Sec-Fetch-*` headers.
     /// Cookies are NOT set manually: URLSession's shared cookie storage
     /// carries whatever Cloudflare mints.
-    func headers() -> [String: String] {
+    private func hyundaiAppHeaders() -> [String: String] {
         [
             "User-Agent": Self.userAgent,
             "Accept-Encoding": "gzip, deflate",
@@ -32,6 +37,32 @@ extension HyundaiCanadaAPIClient {
             "client_id": clientId,
             "client_secret": clientSecret,
             "deviceid": deviceId
+        ]
+    }
+
+    /// Web-portal profile for kiaconnect.ca, from hyundai_kia_connect_api's
+    /// `_CA_PORTAL_HEADERS`. Kia refuses an app-shaped `v2/login` with error
+    /// 7404 (PR #1543). `Accept-Encoding` is left to URLSession, which only
+    /// advertises what it can decode.
+    private func kiaPortalHeaders() -> [String: String] {
+        [
+            "client_id": clientId,
+            "client_secret": clientSecret,
+            "deviceid": deviceId,
+            "from": "CWP",
+            "language": "0",
+            "offset": timezoneOffsetHeader,
+            "User-Agent": Self.kiaUserAgent,
+            "Content-Type": "application/json;charset=UTF-8",
+            "Accept": "application/json, text/plain, */*",
+            "Accept-Language": "en-CA,en-US;q=0.8,en;q=0.5,fr;q=0.3",
+            "Origin": baseURL,
+            "Referer": "\(baseURL)/login",
+            "Sec-Fetch-Dest": "empty",
+            "Sec-Fetch-Mode": "cors",
+            "Sec-Fetch-Site": "same-origin",
+            "Pragma": "no-cache",
+            "Cache-Control": "no-cache"
         ]
     }
 
@@ -55,13 +86,30 @@ extension HyundaiCanadaAPIClient {
 
     /// Headers for the "remote function" family (`fndmcr`, SVM).
     /// On Hyundai Canada's app profile (`_CA_APP_HEADERS`), upstream does not
-    /// attach the Kia web-portal `Referer: /remote/` header.
+    /// attach the Kia web-portal `Referer: /remote/` header. Kia does need it,
+    /// with `from: SPA`: the server answers `from: CWP` with 6459.
     func remoteFunctionHeaders(
         authToken: AuthToken,
         vehicleId: String,
         pAuth: String
     ) -> [String: String] {
-        authorizedHeaders(authToken: authToken, vehicleId: vehicleId, pAuth: pAuth)
+        var result = authorizedHeaders(authToken: authToken, vehicleId: vehicleId, pAuth: pAuth)
+        if brand == .kia {
+            result["from"] = "SPA"
+            result["Referer"] = "\(baseURL)/remote/"
+        }
+        return result
+    }
+
+    /// Kia's `evc/setsoc` wants the SPA channel plus portal extras. The
+    /// reference also pins `offset: -8`, which is one capture's timezone, so
+    /// the computed offset is kept.
+    func applyingKiaChargeLimitHeaders(to headers: [String: String]) -> [String: String] {
+        var result = headers
+        result["from"] = "SPA"
+        result["Referer"] = "\(baseURL)/remote/"
+        result["priority"] = "u=1, i"
+        return result
     }
 
     // MARK: - Shared Response Parser
@@ -95,8 +143,8 @@ extension HyundaiCanadaAPIClient {
         // description text is localized (this API serves French too), so
         // substring matching on it is a fallback, not the mechanism.
         //   7402 account locked, 7403/7406 auth expired, 7404 bad credentials,
-        //   7549 OTP verification failed, 7602 access token deleted,
-        //   7606 token bound to a changed IP.
+        //   7549 captcha challenge at login (kia_uvo#2025) or refused OTP,
+        //   7602 access token deleted, 7606 token bound to a changed IP.
         // 7406 is what an expired access token gets on every endpoint, under
         // a generic "could not be processed" message the substring fallback
         // can't see; unmapped, the app never re-logged in (Nov 2026 reports).

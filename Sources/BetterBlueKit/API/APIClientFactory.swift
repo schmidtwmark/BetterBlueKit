@@ -89,6 +89,10 @@ private func createKiaClient(configuration: APIClientConfiguration) throws -> an
     switch configuration.region {
     case .usa:
         return KiaUSAAPIClient(configuration: configuration)
+    case .canada:
+        // Kia Canada shares Hyundai Canada's API; the client switches its
+        // host and headers on `configuration.brand`.
+        return HyundaiCanadaAPIClient(configuration: configuration)
     case .europe:
         return KiaEuropeAPIClient(configuration: configuration)
     case .india:
@@ -101,7 +105,7 @@ private func createKiaClient(configuration: APIClientConfiguration) throws -> an
     case .china:
         // One client serves both brands here too.
         return HyundaiChinaAPIClient(configuration: configuration)
-    case .canada, .japan, .brazil:
+    case .japan, .brazil:
         throw APIError.regionNotSupported(
             "\(Brand.kia.displayName) is not yet supported in \(configuration.region.rawValue)"
         )
@@ -116,7 +120,7 @@ public func supportedRegions(for brand: Brand) -> [Region] {
     case .hyundai:
         return [.usa, .canada, .europe, .india, .australia, .japan, .china, .brazil]
     case .kia:
-        return [.usa, .europe, .india, .australia, .newZealand, .china]
+        return [.usa, .canada, .europe, .india, .australia, .newZealand, .china]
     case .genesis:
         return [.usa, .canada, .europe, .australia]
     case .fake:
@@ -129,7 +133,7 @@ public func betaRegions(for brand: Brand) -> [Region] {
     case .hyundai:
         return [.canada, .europe, .india, .australia, .japan, .china, .brazil]
     case .kia:
-        return [.europe, .india, .australia, .newZealand, .china]
+        return [.canada, .europe, .india, .australia, .newZealand, .china]
     case .genesis:
         return [.usa, .canada, .europe, .australia]
     default: return []
@@ -142,7 +146,7 @@ public func betaRegions(for brand: Brand) -> [Region] {
 ///
 /// Today the gating is hardcoded:
 ///   - Hyundai USA / Canada / EU / India / Australia / Japan / China
-///   - Kia EU / India / Australia / New Zealand / China
+///   - Kia Canada / EU / India / Australia / New Zealand / China
 ///   - Genesis USA / Canada / EU / Australia
 ///
 /// Kia USA and Fake authenticate without a PIN. Hyundai Brazil needs none
@@ -156,6 +160,7 @@ public func requiresPin(brand: Brand, region: Region) -> Bool {
          (.hyundai, .australia),
          (.hyundai, .japan),
          (.hyundai, .china),
+         (.kia, .canada),
          (.kia, .europe),
          (.kia, .india),
          (.kia, .australia),

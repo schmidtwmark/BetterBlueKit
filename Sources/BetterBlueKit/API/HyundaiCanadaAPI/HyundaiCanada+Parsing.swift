@@ -10,6 +10,18 @@ import Foundation
 extension HyundaiCanadaAPIClient {
 
     func parseCanadaLoginResponse(_ data: Data) throws -> AuthToken {
+        // On the web-portal channel Kia uses, a login answered with 7549 is a
+        // captcha challenge, sent only after the password checked out
+        // (kia_uvo#2025).
+        if brand == .kia,
+           let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           canadaErrorCode(in: json) == "7549" {
+            throw APIError.logError(
+                "Kia Connect asked for a captcha, which only its website can show. Your email and password are fine.",
+                apiName: apiName
+            )
+        }
+
         let json = try parseCanadaResponse(data, context: "login")
         guard let result = json["result"] as? [String: Any],
               let token = result["token"] as? [String: Any],
