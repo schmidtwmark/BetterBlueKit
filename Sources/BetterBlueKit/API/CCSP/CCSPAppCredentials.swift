@@ -3,9 +3,9 @@
 //  BetterBlueKit
 //
 //  App credentials for the CCSP backends that still use the plain
-//  email/password signin (India and Australia). These identify the official
-//  app, not a user: they are the same for everyone and are published in
-//  hyundai_kia_connect_api (KiaUvoApiIN / KiaUvoApiAU).
+//  email/password signin (India, Australia and China). These identify the
+//  official app, not a user: they are the same for everyone and are published
+//  in hyundai_kia_connect_api (KiaUvoApiIN / KiaUvoApiAU / KiaUvoApiCN).
 //
 
 struct CCSPAppCredentials {
@@ -23,6 +23,8 @@ struct CCSPAppCredentials {
         switch (region, brand) {
         case (.australia, .kia): kiaAustralia
         case (.australia, _): hyundaiAustralia
+        case (.china, .kia): kiaChina
+        case (.china, _): hyundaiChina
         case (_, .kia): kiaIndia
         default: hyundaiIndia
         }
@@ -58,5 +60,23 @@ struct CCSPAppCredentials {
         appId: "4ad4dcde-be23-48a8-bc1c-91b94f5c06f8",
         stampKey: "SGGCDRvrzmRa2WTNFQPUaNfSFdtPklZ48xUuVckigYasxmeOQqVgCAC++YNrI1vVabI=",
         pushType: "GCM"
+    )
+
+    // China has no client secret and sends no `Stamp`, so both fields are
+    // empty and `HyundaiChinaAPIClient` never reads them.
+    private static let hyundaiChina = CCSPAppCredentials(
+        serviceId: "72b3d019-5bc7-443d-a437-08f307cf06e2",
+        serviceSecret: "",
+        appId: "b09e4d17-c30c-40f1-a1ec-8ac11d6665cf",
+        stampKey: "",
+        pushType: "APNS"
+    )
+
+    private static let kiaChina = CCSPAppCredentials(
+        serviceId: "9d5df92a-06ae-435f-b459-8304f2efcc67",
+        serviceSecret: "",
+        appId: "5519a969-295f-4c5a-a27e-9d9fab2bd50c",
+        stampKey: "",
+        pushType: "APNS"
     )
 }

@@ -4,7 +4,8 @@
 //
 //  Login, device registration, PIN exchange and request plumbing for the CCSP
 //  backends that still use the plain email/password signin: India and
-//  Australia. Europe runs the same platform but signs in through OneApp/CCI
+//  Australia. China shares the vehicle, PIN and command plumbing but has its
+//  own sign-in. Europe runs the same platform but signs in through OneApp/CCI
 //  (see `EuropeCCSPClient`).
 //
 
@@ -13,8 +14,8 @@ import Foundation
 import FoundationNetworking
 #endif
 
-/// Base class for the India and Australia clients. Each serves both Hyundai
-/// and Kia: the brands share a backend and differ only in host and
+/// Base class for the India, Australia and China clients. Each serves both
+/// Hyundai and Kia: the brands share a backend and differ only in host and
 /// `CCSPAppCredentials`.
 @MainActor
 public class CCSPPasswordClient: APIClientBase {
@@ -214,7 +215,7 @@ public class CCSPPasswordClient: APIClientBase {
     /// What each `step` asks for, from the `toStep` routing in the sign-in
     /// page's own script (`/web/v1/user`): 0 and 4 open the agreements,
     /// 5 `/newpassword`, 9 `/account-block`.
-    private func signInStepMessage(_ step: Int) -> String {
+    func signInStepMessage(_ step: Int) -> String {
         let action = switch step {
         case 0, 4: "\(brand.displayName) needs you to accept its updated terms."
         case 5: "\(brand.displayName) needs you to change your password."
@@ -283,12 +284,15 @@ public class CCSPPasswordClient: APIClientBase {
         let body: [String: Any]
         /// Sent with the PIN-derived control token instead of the access token.
         let needsControlToken: Bool
+        /// Headers this one command adds.
+        var headers: [String: String] = [:]
     }
 
     func send(_ request: CommandRequest, to vehicle: Vehicle, authToken: AuthToken) async throws {
-        let headers = request.needsControlToken
+        var headers = request.needsControlToken
             ? try await controlHeaders(authToken: authToken, vehicle: vehicle)
             : authorizedHeaders(authToken: authToken, vehicle: vehicle)
+        headers.merge(request.headers) { _, added in added }
         do {
             _ = try await performJSONRequest(
                 url: "\(baseURL)/api/\(request.version)/spa/vehicles/\(vehicle.regId)/\(request.path)",

@@ -23,7 +23,9 @@ public enum SensitiveDataRedactor {
             // EU OneApp/CCI token set (login + token-refresh bodies + PIN controlToken)
             "exchangeableAccessToken", "exchangeableRefreshToken",
             "nonCcsToken", "nonCcsRefreshToken", "idToken", "ccsAccessToken",
-            "controlToken"
+            "controlToken",
+            // China UARS sign-in
+            "uarsToken", "tokenCode"
         ].joined(separator: "|")
 
         // `userAccount` / `otpEmail` are the Canada MFA bodies' spellings
@@ -36,7 +38,7 @@ public enum SensitiveDataRedactor {
 
         let phoneKeys = [
             "phone", "phoneNumber", "mobileNumber", "cellPhone",
-            "telematicsPhoneNumber", "number", "userPhone"
+            "telematicsPhoneNumber", "number", "userPhone", "mobileNum"
         ].joined(separator: "|")
 
         let idKeys = [

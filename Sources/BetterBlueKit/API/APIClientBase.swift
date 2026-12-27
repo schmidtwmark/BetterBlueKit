@@ -10,6 +10,15 @@ import Foundation
 import FoundationNetworking
 #endif
 
+// MARK: - Logged Content
+
+/// The parts of a log entry a client may scrub further.
+struct LoggedContent {
+    var url: String
+    var requestBody: String?
+    var responseBody: String?
+}
+
 // MARK: - API Client Base
 
 /// Base class for API clients providing shared HTTP request execution, logging, and error handling.
@@ -129,7 +138,8 @@ open class APIClientBase {
 
         // Debug logging — always redact the diagnostic URL log even when raw
         // HTTP logging is enabled.
-        let safeURL = SensitiveDataRedactor.redact(request.url?.absoluteString) ?? "unknown"
+        let redactedURL = SensitiveDataRedactor.redact(request.url?.absoluteString) ?? "unknown"
+        let safeURL = scrubbedForLog(LoggedContent(url: redactedURL), from: request.url).url
         var requestLog = "[\(apiName)] Sending \(requestType.displayName) request"
         requestLog += " | URL: \(safeURL)"
         requestLog += " | Method: \(request.httpMethod ?? "unknown")"
@@ -203,6 +213,10 @@ open class APIClientBase {
 
     // MARK: - Logging Helpers
 
+    /// Last word on a log entry after key-based redaction, for secrets it
+    /// can't recognise. Overridden where a sign-in carries them.
+    func scrubbedForLog(_ content: LoggedContent, from url: URL?) -> LoggedContent { content }
+
     struct RequestContext {
         let requestType: HTTPRequestType
         let request: URLRequest
@@ -233,16 +247,16 @@ open class APIClientBase {
         // Request URLs can carry credentials too (e.g. the EU CCI token
         // exchange's `?code=…`), so they go through the same redaction as
         // bodies.
-        let url = configuration.redactPII
+        var url = configuration.redactPII
             ? (SensitiveDataRedactor.redact(rawURL) ?? rawURL)
             : rawURL
         let stackTrace = captureStackTrace()
 
         // Apply redaction unless disabled
         let requestHeaders: [String: String]
-        let requestBody: String?
+        var requestBody: String?
         let responseHeaders: [String: String]
-        let responseBody: String?
+        var responseBody: String?
 
         // Oversized values go first, and regardless of the redaction
         // setting: a surround-view response is megabytes of base64 JPEG,
@@ -256,6 +270,11 @@ open class APIClientBase {
             requestBody = redactSensitiveData(in: sizedRequestBody)
             responseHeaders = redactSensitiveHeaders(logData.responseHeaders)
             responseBody = redactSensitiveData(in: sizedResponseBody)
+            let scrubbed = scrubbedForLog(
+                LoggedContent(url: url, requestBody: requestBody, responseBody: responseBody),
+                from: logData.request.url
+            )
+            (url, requestBody, responseBody) = (scrubbed.url, scrubbed.requestBody, scrubbed.responseBody)
         } else {
             requestHeaders = logData.requestHeaders
             requestBody = sizedRequestBody

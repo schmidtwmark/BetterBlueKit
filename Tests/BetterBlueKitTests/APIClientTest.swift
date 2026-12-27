@@ -190,11 +190,11 @@ struct APIClientFactoryTests {
         #expect(client is HyundaiEuropeAPIClient)
     }
 
-    @Test("Unsupported Hyundai region throws error")
+    @Test("Unsupported Genesis region throws error")
     @MainActor func testUnsupportedRegionThrows() {
         let config = APIClientConfiguration(
             region: .china,
-            brand: .hyundai,
+            brand: .genesis,
             username: "test@example.com",
             password: "password123",
             pin: "0000",
