@@ -130,7 +130,7 @@ Task {
   - Climate status
   - Lock status
   - Charging status
-- Multiple regions supported (US, Canada, Europe, Australia, New Zealand, China, India)
+- Multiple regions supported (US, Canada, Europe, Australia, New Zealand, China, India, Japan (Hyundai only, beta))
 - Fake API client for testing and development
 
 ## Important Notes

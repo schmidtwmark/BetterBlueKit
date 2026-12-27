@@ -33,6 +33,7 @@ If none of the below fixes your issue, [open a GitHub issue](https://github.com/
 | Hyundai — Europe | ✅ |
 | Hyundai — India | ✅ beta (petrol/diesel cars; CCS2 cars not supported) |
 | Hyundai — Australia | ✅ beta (not yet tested on a real car) |
+| Hyundai — Japan | ✅ beta (not yet tested on a real car) |
 | Kia — USA | ✅ |
 | Kia — Canada | ❌ |
 | Kia — Europe | ✅ |

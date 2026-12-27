@@ -3,8 +3,8 @@
 //  BetterBlueKit
 //
 //  Login, device registration, PIN exchange and request plumbing for the CCSP
-//  backends that still use the plain email/password signin: India and
-//  Australia. Europe runs the same platform but signs in through OneApp/CCI
+//  backends that still use the plain email/password signin: India,
+//  Australia and Japan. Europe runs the same platform but signs in through OneApp/CCI
 //  (see `EuropeCCSPClient`).
 //
 
@@ -13,13 +13,31 @@ import Foundation
 import FoundationNetworking
 #endif
 
-/// Base class for the India and Australia clients. Each serves more than one
-/// brand: they share a backend and differ only in host and
-/// `CCSPAppCredentials`.
+/// Base class for the India, Australia/New Zealand, and Japan clients. The
+/// India and Australia/NZ ones serve multiple brands on a shared backend,
+/// differing only in host and `CCSPAppCredentials`. Japan is Hyundai only.
 @MainActor
 public class CCSPPasswordClient: APIClientBase {
 
-    static let userAgent = "okhttp/3.12.0"
+    /// `User-Agent` of the official app the backend expects.
+    var userAgent: String { "okhttp/3.12.0" }
+
+    /// Language the sign-in page is asked for; nil asks for none. Japan's
+    /// gateway takes credentials only once the session has a language.
+    var signInLanguage: String? { nil }
+
+    /// JSON body of the sign-in request.
+    var signInBody: [String: Any] { ["email": username, "password": password] }
+
+    /// Path and query of the PIN exchange. The empty `token` query is what
+    /// the India and Australia apps send.
+    var pinPath: String { "/api/v1/user/pin?token=" }
+
+    /// Headers of the PIN exchange. India and Australia send the account's
+    /// headers; a region whose app names the car there overrides this.
+    func pinHeaders(authToken: AuthToken, vehicle: Vehicle) -> [String: String] {
+        authorizedHeaders(authToken: authToken)
+    }
 
     var credentials: CCSPAppCredentials { .app(for: brand, in: region) }
     var baseURL: String { region.apiBaseURL(for: brand) }
@@ -29,7 +47,8 @@ public class CCSPPasswordClient: APIClientBase {
     private var controlTokenExpiration = Date.distantPast
     /// Set once the server refuses the PIN, so a wrong PIN is never sent
     /// repeatedly and can't lock the account. The app builds a new client
-    /// when the user edits their PIN.
+    /// when the user edits their PIN. It also builds one for each background
+    /// refresh, so Japan, whose refreshes send the PIN, keeps its own record.
     private var pinRejected = false
     /// The PIN exchange in progress. Overlapping commands wait for it, so
     /// together they use one of the account's few PIN attempts.
@@ -46,7 +65,7 @@ public class CCSPPasswordClient: APIClientBase {
                 "ccsp-service-id": credentials.serviceId,
                 "ccsp-application-id": credentials.appId,
                 "Stamp": Self.ccspStamp(appId: credentials.appId, key: credentials.stampKey),
-                "User-Agent": Self.userAgent
+                "User-Agent": userAgent
             ],
             body: [
                 "pushRegId": Self.randomPushRegId(),
@@ -91,27 +110,40 @@ public class CCSPPasswordClient: APIClientBase {
         ])
     }
 
-    /// Opens the authorize page for its session cookie, then signs in with
-    /// it. Uses its own URLSession so cookies from another account, or an
-    /// earlier attempt, can't leak in.
-    private func fetchAuthorizationCode() async throws -> String {
+    /// A URLSession of its own for one sign-in, so cookies from another
+    /// account, or an earlier attempt, can't leak in.
+    func makeSignInSession() -> URLSession {
         let sessionConfiguration = URLSessionConfiguration.ephemeral
         sessionConfiguration.protocolClasses = urlSession.configuration.protocolClasses
-        let session = URLSession(configuration: sessionConfiguration)
+        return URLSession(configuration: sessionConfiguration)
+    }
+
+    /// Opens the authorize page for its session cookie, then signs in with
+    /// it.
+    private func fetchAuthorizationCode() async throws -> String {
+        let session = makeSignInSession()
         defer { session.finishTasksAndInvalidate() }
 
-        let query = Self.formEncode([
+        var fields = [
             ("response_type", "code"),
             ("state", "test"),
             ("client_id", credentials.serviceId),
             ("redirect_uri", redirectURI)
-        ])
-        let authorize = try makeRequest("/api/v1/user/oauth2/authorize?\(query)")
+        ]
+        if let signInLanguage { fields.append(("lang", signInLanguage)) }
+        let authorize = try makeRequest("/api/v1/user/oauth2/authorize?\(Self.formEncode(fields))")
         _ = try await performLoggedRequest(authorize, requestType: .login, session: session)
+
+        if let signInLanguage {
+            var language = try makeRequest("/api/v1/user/language", method: .POST)
+            language.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            language.httpBody = try JSONSerialization.data(withJSONObject: ["lang": signInLanguage])
+            _ = try await performLoggedRequest(language, requestType: .login, session: session)
+        }
 
         var signIn = try makeRequest("/api/v1/user/signin", method: .POST)
         signIn.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        signIn.httpBody = try JSONSerialization.data(withJSONObject: ["email": username, "password": password])
+        signIn.httpBody = try JSONSerialization.data(withJSONObject: signInBody)
 
         do {
             let (data, response) = try await performLoggedRequest(
@@ -139,19 +171,19 @@ public class CCSPPasswordClient: APIClientBase {
         return token
     }
 
-    private func makeRequest(_ path: String, method: HTTPMethod = .GET) throws -> URLRequest {
+    func makeRequest(_ path: String, method: HTTPMethod = .GET) throws -> URLRequest {
         guard let url = URL(string: baseURL + path) else {
             throw APIError(message: "Invalid URL: \(path)", apiName: apiName)
         }
         var request = URLRequest(url: url)
         request.httpMethod = method.rawValue
-        request.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
+        request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
         return request
     }
 
     /// Whether the server refused what we sent, as opposed to being
     /// unreachable, overloaded or rate limiting.
-    private static func isRejection(_ error: APIError) -> Bool {
+    static func isRejection(_ error: APIError) -> Bool {
         switch error.errorType {
         case .invalidCredentials, .invalidVehicleSession: true
         case .general: [400, 403].contains(error.code)
@@ -215,7 +247,7 @@ public class CCSPPasswordClient: APIClientBase {
             "ccsp-service-id": credentials.serviceId,
             "ccsp-application-id": credentials.appId,
             "ccsp-device-id": configuration.deviceId ?? "",
-            "User-Agent": Self.userAgent
+            "User-Agent": userAgent
         ]
     }
 
@@ -255,12 +287,9 @@ public class CCSPPasswordClient: APIClientBase {
     }
 
     func send(_ request: CommandRequest, to vehicle: Vehicle, authToken: AuthToken) async throws {
-        var headers = authorizedHeaders(authToken: authToken, vehicle: vehicle)
-        if request.needsControlToken {
-            let token = try await validControlToken(authToken: authToken)
-            headers["Authorization"] = "Bearer \(token)"
-            headers["AuthorizationCCSP"] = "Bearer \(token)"
-        }
+        let headers = request.needsControlToken
+            ? try await controlHeaders(authToken: authToken, vehicle: vehicle)
+            : authorizedHeaders(authToken: authToken, vehicle: vehicle)
         do {
             _ = try await performJSONRequest(
                 url: "\(baseURL)/api/\(request.version)/spa/vehicles/\(vehicle.regId)/\(request.path)",
@@ -276,16 +305,28 @@ public class CCSPPasswordClient: APIClientBase {
         }
     }
 
+    /// Headers for a request the server takes only with the PIN-derived
+    /// control token in place of the access token.
+    func controlHeaders(authToken: AuthToken, vehicle: Vehicle) async throws -> [String: String] {
+        var headers = authorizedHeaders(authToken: authToken, vehicle: vehicle)
+        let token = try await validControlToken(authToken: authToken, vehicle: vehicle)
+        headers["Authorization"] = "Bearer \(token)"
+        headers["AuthorizationCCSP"] = "Bearer \(token)"
+        return headers
+    }
+
     /// Forgets the control token, and any exchange still running for the old
-    /// device id or session, so later commands start their own.
-    private func resetControlToken() {
+    /// device id or session, so later commands start their own. A region with
+    /// its own sign-in or device registration calls this where the shared
+    /// ones do.
+    func resetControlToken() {
         controlToken = ""
         pinExchange = nil
     }
 
     /// Exchanges the PIN for a short-lived control token, reusing the
     /// current one until shortly before it expires.
-    private func validControlToken(authToken: AuthToken) async throws -> String {
+    private func validControlToken(authToken: AuthToken, vehicle: Vehicle) async throws -> String {
         if !controlToken.isEmpty, Date() < controlTokenExpiration.addingTimeInterval(-30) {
             return controlToken
         }
@@ -293,7 +334,7 @@ public class CCSPPasswordClient: APIClientBase {
         // Read now, not in the task: the command's headers already carry this
         // device id, and it can change before the task starts.
         let deviceId = configuration.deviceId ?? ""
-        let headers = authorizedHeaders(authToken: authToken)
+        let headers = pinHeaders(authToken: authToken, vehicle: vehicle)
         let exchange = Task { try await exchangePin(deviceId: deviceId, headers: headers) }
         pinExchange = exchange
         defer { if pinExchange == exchange { pinExchange = nil } }
@@ -314,7 +355,7 @@ public class CCSPPasswordClient: APIClientBase {
         let json: [String: Any]
         do {
             json = try await performJSONRequest(
-                url: "\(baseURL)/api/v1/user/pin?token=",
+                url: "\(baseURL)\(pinPath)",
                 method: .PUT,
                 headers: headers,
                 body: ["deviceId": deviceId, "pin": pin],

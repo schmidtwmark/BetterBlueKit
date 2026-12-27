@@ -161,7 +161,7 @@ func printUsage() {
       -rt, --token <token>      Account refresh token (optional, no password in case of use needed)
       --pin <pin>               Vehicle PIN (required for Hyundai, Kia EU/IN/AU/NZ, and Genesis)
       -b, --brand <brand>       Brand: 'hyundai', 'kia', or 'genesis' (default: hyundai)
-      -r, --region <region>     Region: 'US', 'CA', 'EU', 'IN', 'AU', 'NZ' (default: US; Genesis supports US, CA and AU)
+      -r, --region <region>     Region: 'US', 'CA', 'EU', 'IN', 'AU', 'NZ', 'JP' (default: US; Genesis: US/CA/AU; JP: Hyundai)
       --no-redaction            Disable PII redaction in HTTP logs
       --forget                  Discard the saved session for this account and log in fresh
       -h, --help                Show this help message
@@ -823,6 +823,8 @@ func parseVehicles(client: any APIClientProtocol, data: Data, options: ParseOpti
         return try hyundaiIndia.parseVehiclesResponse(data)
     } else if let australia = client as? HyundaiAustraliaAPIClient {
         return try australia.parseVehiclesResponse(data)
+    } else if let japan = client as? HyundaiJapanAPIClient {
+        return try japan.parseVehiclesResponse(data)
     } else if let kiaUSA = client as? KiaUSAAPIClient {
         return try kiaUSA.parseVehiclesResponse(data)
     } else {
@@ -846,6 +848,8 @@ func parseVehicleStatus(client: any APIClientProtocol, data: Data, vehicle: Vehi
         return try hyundaiIndia.parseVehicleStatusResponse(data, for: vehicle)
     } else if let australia = client as? HyundaiAustraliaAPIClient {
         return try australia.parseVehicleStatusResponse(data, for: vehicle)
+    } else if let japan = client as? HyundaiJapanAPIClient {
+        return try japan.parseVehicleStatusResponse(data, for: vehicle)
     } else if let kiaUSA = client as? KiaUSAAPIClient {
         return try kiaUSA.parseVehicleStatusResponse(data, for: vehicle)
     } else {

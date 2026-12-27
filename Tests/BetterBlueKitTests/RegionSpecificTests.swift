@@ -420,6 +420,7 @@ struct RegionSpecificTests {
         #expect(requiresPin(brand: .kia, region: .india))
         #expect(requiresPin(brand: .hyundai, region: .australia))
         #expect(requiresPin(brand: .kia, region: .australia))
+        #expect(requiresPin(brand: .hyundai, region: .japan))
         #expect(requiresPin(brand: .genesis, region: .canada))
         #expect(requiresPin(brand: .genesis, region: .usa))
 
@@ -441,7 +442,9 @@ struct RegionSpecificTests {
             (.china, .kia),
             (.europe, .genesis),
             (.china, .genesis),
-            (.india, .genesis)
+            (.india, .genesis),
+            (.japan, .kia),
+            (.japan, .genesis)
         ]
 
         for (region, brand) in unsupportedConfigs {

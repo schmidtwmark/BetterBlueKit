@@ -69,6 +69,7 @@ struct CoreEnumsTests {
         #expect(Brand.hyundaiBaseUrl(region: .australia) == "https://au-apigw.ccs.hyundai.com.au:8080")
         #expect(Brand.hyundaiBaseUrl(region: .china) == "https://prd.cn-ccapi.hyundai.com")
         #expect(Brand.hyundaiBaseUrl(region: .india) == "https://prd.in-ccapi.hyundai.connected-car.io:8080")
+        #expect(Brand.hyundaiBaseUrl(region: .japan) == "https://ccs-apigw.hyundaijapan.com:8080")
     }
 
     @Test("Brand Kia base URLs are correct")
