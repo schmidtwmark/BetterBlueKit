@@ -346,7 +346,7 @@ struct AuditRegressionTests {
 
     // MARK: - BetterBlue#135 Legacy EU Seat Heating & PR #57 Hardening
 
-    @Test("Legacy EU startClimate encodes seatHeaterVentCMD, wheelHeating, and RHD swap (BetterBlue#135)")
+    @Test("Legacy EU startClimate uses heating1, omits unsupported keys, and encodes seatHeaterVentCMD with RHD swap (BetterBlue#135)")
     @MainActor
     func testLegacyEUSeatClimateEncoding() {
         let config = APIClientConfiguration(
@@ -374,13 +374,14 @@ struct AuditRegressionTests {
         )
         #expect(pathLHD == "control/temperature")
         let optsLHD = bodyLHD["options"] as? [String: Any]
-        #expect(optsLHD?["wheelHeating"] as? Int == 1)
-        #expect(optsLHD?["sideRearMirrorHeating"] as? Int == 1)
+        #expect(optsLHD?["heating1"] as? Int == 4)
+        #expect(optsLHD?["wheelHeating"] == nil)
+        #expect(optsLHD?["sideRearMirrorHeating"] == nil)
         let seatsLHD = optsLHD?["seatHeaterVentCMD"] as? [String: Int]
         #expect(seatsLHD?["drvSeatOptCmd"] == 8)
         #expect(seatsLHD?["astSeatOptCmd"] == 6)
         #expect(seatsLHD?["rlSeatOptCmd"] == 7)
-        #expect(seatsLHD?["rrSeatOptCmd"] == 0)
+        #expect(seatsLHD?["rrSeatOptCmd"] == nil)
 
         // RHD swaps driver/assistant front seats (e.g. Ireland/UK 2022 Kona)
         let (_, bodyRHD) = client.commandPathAndBody(
@@ -393,7 +394,7 @@ struct AuditRegressionTests {
         #expect(seatsRHD?["drvSeatOptCmd"] == 6)
         #expect(seatsRHD?["astSeatOptCmd"] == 8)
 
-        // When all seats are off, omit seatHeaterVentCMD for compatibility
+        // When all seats are off, omit seatHeaterVentCMD and unsupported keys for compatibility
         let offOptions = ClimateOptions()
         let (_, bodyOff) = client.commandPathAndBody(
             for: .startClimate(offOptions),
@@ -401,6 +402,9 @@ struct AuditRegressionTests {
             drvSeatLoc: "L"
         )
         let optsOff = bodyOff["options"] as? [String: Any]
+        #expect(optsOff?["heating1"] as? Int == 0)
+        #expect(optsOff?["wheelHeating"] == nil)
+        #expect(optsOff?["sideRearMirrorHeating"] == nil)
         #expect(optsOff?["seatHeaterVentCMD"] == nil)
     }
 

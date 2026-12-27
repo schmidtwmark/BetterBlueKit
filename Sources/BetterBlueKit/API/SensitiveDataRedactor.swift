@@ -88,14 +88,17 @@ public enum SensitiveDataRedactor {
             // `gpsDetail.coordLat` / `coordLon`, which the bare-key rule
             // alone let through into persisted logs and debug exports.
             // Requiring a capital on the prefixed form keeps innocent words
-            // like "flat" and "gallon" from matching.
+            // like "flat" and "gallon" from matching. The bare keys match
+            // in any case: EU CCS2 status reports position as
+            // `Location.GeoCoord.Latitude` / `Longitude`, and the whole
+            // key must still equal one of the words, so that stays narrow.
             //
             // The value alternation is quoted-OR-bare rather than a pair of
             // optional quotes: independent `"?` would happily match the
             // opening quote of `"43.6abc"` and stop at the digits, leaving
             // the tail behind as `"[REDACTED]"abc"` — malformed JSON in a
             // persisted log and in every debug export built from it.
-            (#""((?:latitude|longitude|lat|lng|lon)|\w+(?:Latitude|Longitude|Lat|Lng|Lon))"\s*:\s*(?:"[-+]?\d+\.?\d*"|[-+]?\d+\.?\d*)"#,
+            (#""((?i:latitude|longitude|lat|lng|lon)|\w+(?:Latitude|Longitude|Lat|Lng|Lon))"\s*:\s*(?:"[-+]?\d+\.?\d*"|[-+]?\d+\.?\d*)"#,
              "\"$1\":\"[REDACTED]\""),
             // Coordinate pairs in arrays or objects
             (#"[-+]?\d{1,3}\.\d{3,10}\s*,\s*[-+]?\d{1,3}\.\d{3,10}"#,
