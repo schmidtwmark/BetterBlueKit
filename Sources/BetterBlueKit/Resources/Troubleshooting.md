@@ -35,6 +35,7 @@ If none of the below fixes your issue, [open a GitHub issue](https://github.com/
 | Hyundai — Australia | ✅ beta (not yet tested on a real car) |
 | Hyundai — Japan | ✅ beta (not yet tested on a real car) |
 | Hyundai — China | ✅ beta (petrol/diesel/electric cars on the older protocol; CCS2 cars and SMS/WeChat sign-in not supported; not yet tested on a real car) |
+| Hyundai — Brazil | ✅ beta (status only, no remote commands; not yet tested on a real car) |
 | Kia — USA | ✅ |
 | Kia — Canada | ❌ |
 | Kia — Europe | ✅ |

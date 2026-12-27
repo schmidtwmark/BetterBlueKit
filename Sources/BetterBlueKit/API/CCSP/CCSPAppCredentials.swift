@@ -3,11 +3,11 @@
 //  BetterBlueKit
 //
 //  App credentials for the CCSP backends that still use the plain
-//  email/password signin (India, Australia, New Zealand, Japan and China).
-//  These identify the official app, not a user: they are the same for
-//  everyone and are published in hyundai_kia_connect_api (KiaUvoApiIN /
-//  KiaUvoApiAU / KiaUvoApiCN). Japan's are from the MIT-licensed `hyundai_jp`
-//  Home Assistant integration.
+//  email/password signin (India, Australia, New Zealand, Japan, China and
+//  Brazil). These identify the official app, not a user: they are the same
+//  for everyone and are published in hyundai_kia_connect_api (KiaUvoApiIN /
+//  KiaUvoApiAU / KiaUvoApiCN / HyundaiBlueLinkApiBR). Japan's are from the
+//  MIT-licensed `hyundai_jp` Home Assistant integration.
 //
 
 struct CCSPAppCredentials {
@@ -16,15 +16,16 @@ struct CCSPAppCredentials {
     let serviceSecret: String
     /// `ccsp-application-id` header and stamp message prefix.
     let appId: String
-    /// Base64 XOR pad for the `Stamp` header.
+    /// Base64 XOR pad for the `Stamp` header; empty where none is sent.
     let stampKey: String
     /// `pushType` sent during device registration.
     let pushType: String
 
     static func app(for brand: Brand, in region: Region) -> CCSPAppCredentials {
         switch (region, brand) {
-        // Hyundai only: Kia runs no connected service in Japan.
+        // Hyundai only: Kia runs no connected service in Japan or Brazil.
         case (.japan, _): hyundaiJapan
+        case (.brazil, _): hyundaiBrazil
         case (.australia, .kia): kiaAustralia
         case (.australia, .genesis): genesisAustralia
         case (.australia, _): hyundaiAustralia
@@ -106,6 +107,14 @@ struct CCSPAppCredentials {
         serviceId: "9d5df92a-06ae-435f-b459-8304f2efcc67",
         serviceSecret: "",
         appId: "5519a969-295f-4c5a-a27e-9d9fab2bd50c",
+        stampKey: "",
+        pushType: "APNS"
+    )
+
+    private static let hyundaiBrazil = CCSPAppCredentials(
+        serviceId: "03f7df9b-7626-4853-b7bd-ad1e8d722bd5",
+        serviceSecret: "yQz2bc6Cn8OovVOR7RDWwxTqVwWG3yKBYFDg0HsOXsyxyPlH",
+        appId: "513a491a-0d7c-4d6a-ac03-a2df127d73b0",
         stampKey: "",
         pushType: "APNS"
     )

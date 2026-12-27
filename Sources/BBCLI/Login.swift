@@ -96,6 +96,8 @@ func performLogin(state: CLIState) async throws {
         print("Genesis USA beta: uses the Hyundai USA API with brandIndicator G. Not yet verified against a live account.")
     } else if brand == .genesis, region == .australia {
         print("Genesis Australia beta: sign-in and status reported working by hyundai_kia_connect_api. Commands remain unverified.")
+    } else if brand == .hyundai, region == .brazil {
+        print("Hyundai Brazil beta: sign-in, vehicles and status only; commands are not available.")
     }
     if state.redactPII == false {
         print("⚠️  PII redaction disabled - sensitive data will be visible in logs")

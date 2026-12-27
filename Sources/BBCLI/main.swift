@@ -159,9 +159,9 @@ func printUsage() {
       -u, --username <email>    Account username/email
       -p, --password <pass>     Account password
       -rt, --token <token>      Account refresh token (optional, no password in case of use needed)
-      --pin <pin>               Vehicle PIN (required for Hyundai, Kia EU/IN/AU/NZ/CN, and Genesis)
+      --pin <pin>               Vehicle PIN (required for Hyundai except BR, Kia EU/IN/AU/NZ/CN, and Genesis)
       -b, --brand <brand>       Brand: 'hyundai', 'kia', or 'genesis' (default: hyundai)
-      -r, --region <region>     Region: 'US', 'CA', 'EU', 'IN', 'AU', 'NZ', 'JP', 'CN' (default: US; Genesis: US/CA/AU; JP: Hyundai)
+      -r, --region <region>     Region: 'US', 'CA', 'EU', 'IN', 'AU', 'NZ', 'JP', 'CN', 'BR' (default: US; Genesis: US/CA/AU; JP/BR: Hyundai)
       --no-redaction            Disable PII redaction in HTTP logs
       --forget                  Discard the saved session for this account and log in fresh
       -h, --help                Show this help message
@@ -827,6 +827,8 @@ func parseVehicles(client: any APIClientProtocol, data: Data, options: ParseOpti
         return try japan.parseVehiclesResponse(data)
     } else if let china = client as? HyundaiChinaAPIClient {
         return try china.parseVehiclesResponse(data)
+    } else if let brazil = client as? HyundaiBrazilAPIClient {
+        return try brazil.parseVehiclesResponse(data)
     } else if let kiaUSA = client as? KiaUSAAPIClient {
         return try kiaUSA.parseVehiclesResponse(data)
     } else {
@@ -854,6 +856,8 @@ func parseVehicleStatus(client: any APIClientProtocol, data: Data, vehicle: Vehi
         return try japan.parseVehicleStatusResponse(data, for: vehicle)
     } else if let china = client as? HyundaiChinaAPIClient {
         return try china.parseVehicleStatusResponse(data, for: vehicle)
+    } else if let brazil = client as? HyundaiBrazilAPIClient {
+        return try brazil.parseVehicleStatusResponse(data, for: vehicle)
     } else if let kiaUSA = client as? KiaUSAAPIClient {
         return try kiaUSA.parseVehicleStatusResponse(data, for: vehicle)
     } else {
