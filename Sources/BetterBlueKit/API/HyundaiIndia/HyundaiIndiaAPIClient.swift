@@ -19,10 +19,10 @@ import Foundation
 // MARK: - India API Client
 
 /// Serves Hyundai India and Kia India, switching on `configuration.brand`.
-@MainActor
+@BetterBlueActor
 public final class HyundaiIndiaAPIClient: CCSPPasswordClient, APIClientProtocol {
 
-    public override var apiName: String { brand == .kia ? "KiaIndia" : "HyundaiIndia" }
+    nonisolated public override var apiName: String { brand == .kia ? "KiaIndia" : "HyundaiIndia" }
 
     // MARK: - Vehicles and status
 

@@ -9,7 +9,7 @@ import Foundation
 
 // MARK: - API Client Configuration
 
-public struct APIClientConfiguration {
+public struct APIClientConfiguration: Sendable {
     public let region: Region
     public let brand: Brand
     public let username: String
@@ -27,11 +27,11 @@ public struct APIClientConfiguration {
     /// value so subsequent `login()` calls present the latest token.
     /// Currently used only by `KiaUSAAPIClient`; other implementations
     /// may opt in by capturing their respective rotated tokens.
-    public let onRememberMeTokenRotated: (@MainActor @Sendable (String) -> Void)?
+    public let onRememberMeTokenRotated: (@Sendable (String) -> Void)?
 
-    /// Called on the main actor when European CCI refresh returns a replacement credential.
+    /// Called when European CCI refresh returns a replacement credential.
     /// Persist this opaque value immediately, even if the subsequent CCS exchange fails.
-    public var onRefreshTokenRotated: (@MainActor @Sendable (String) -> Void)?
+    public var onRefreshTokenRotated: (@Sendable (String) -> Void)?
 
     public init(
         region: Region,
@@ -45,8 +45,8 @@ public struct APIClientConfiguration {
         rememberMeToken: String? = nil,
         redactPII: Bool = true,
         deviceId: String? = nil,
-        onRememberMeTokenRotated: (@MainActor @Sendable (String) -> Void)? = nil,
-        onRefreshTokenRotated: (@MainActor @Sendable (String) -> Void)? = nil
+        onRememberMeTokenRotated: (@Sendable (String) -> Void)? = nil,
+        onRefreshTokenRotated: (@Sendable (String) -> Void)? = nil
     ) {
         self.region = region
         self.brand = brand
@@ -85,8 +85,8 @@ public struct APIClientConfiguration {
 // MARK: - API Client Protocol
 
 /// Protocol for communicating with Kia/Hyundai API
-@MainActor
-public protocol APIClientProtocol {
+@BetterBlueActor
+public protocol APIClientProtocol: Sendable {
     func login() async throws -> AuthToken
     func fetchVehicles(authToken: AuthToken) async throws -> [Vehicle]
     /// Fetch the latest status for a vehicle.
@@ -139,7 +139,7 @@ public protocol APIClientProtocol {
     /// protocol surface. Clients override this single method; callers use the
     /// convenience helpers (`supportsMFA()`, `supportedEVTripTypes()`) instead
     /// of inspecting the list directly.
-    func optionalFeaturesSupported() -> [OptionalAPIFeature]
+    nonisolated func optionalFeaturesSupported() -> [OptionalAPIFeature]
 
     // MARK: - MFA Support (Optional)
 
@@ -234,31 +234,31 @@ extension APIClientProtocol {
         capture
     }
 
-    public func optionalFeaturesSupported() -> [OptionalAPIFeature] {
+    nonisolated public func optionalFeaturesSupported() -> [OptionalAPIFeature] {
         []
     }
 
     /// Returns true if this API client supports MFA (Multi-Factor Authentication)
-    public func supportsMFA() -> Bool {
+    nonisolated public func supportsMFA() -> Bool {
         optionalFeaturesSupported().contains(.mfa)
     }
 
     /// Returns true if this API client can retrieve the surround-view
     /// captures the server is holding.
-    public func supportsSurroundView() -> Bool {
+    nonisolated public func supportsSurroundView() -> Bool {
         optionalFeaturesSupported().contains(.surroundView)
     }
 
     /// Returns true if this API client can ask the vehicle for a NEW
     /// surround-view capture. Always a subset of `supportsSurroundView()`.
-    public func supportsSurroundViewCapture() -> Bool {
+    nonisolated public func supportsSurroundViewCapture() -> Bool {
         optionalFeaturesSupported().contains(.surroundViewCapture)
     }
 
     /// Throws `featureNotSupported` for a command that needs an optional
     /// feature this client doesn't declare. Every `sendCommand` calls it
     /// first, so a client never has to route a command it can't send.
-    func ensureSupported(_ command: VehicleCommand) throws {
+    nonisolated func ensureSupported(_ command: VehicleCommand) throws {
         if case .setChargingSchedule = command, !supportsChargingSchedule() {
             throw APIError.featureNotSupported("Charging schedules aren't supported for this vehicle")
         }
@@ -266,12 +266,12 @@ extension APIClientProtocol {
 
     /// Returns true if this API client can set the vehicle's off-peak
     /// hours with `VehicleCommand.setChargingSchedule`.
-    public func supportsChargingSchedule() -> Bool {
+    nonisolated public func supportsChargingSchedule() -> Bool {
         optionalFeaturesSupported().contains(.chargingSchedule)
     }
 
     /// Returns the types of EV trip details this API client supports
-    public func supportedEVTripTypes() -> [EVTripType] {
+    nonisolated public func supportedEVTripTypes() -> [EVTripType] {
         var types: [EVTripType] = []
         let features = optionalFeaturesSupported()
         if features.contains(.evTripSummary) { types.append(.summary) }

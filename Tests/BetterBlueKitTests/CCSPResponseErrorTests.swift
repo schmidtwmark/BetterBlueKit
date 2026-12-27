@@ -14,7 +14,7 @@ import Foundation
 import Testing
 @testable import BetterBlueKit
 
-@MainActor
+@BetterBlueActor
 @Suite("CCSP Response Error Decoding")
 struct CCSPResponseErrorTests {
     private func makeClient() -> HyundaiEuropeAPIClient {

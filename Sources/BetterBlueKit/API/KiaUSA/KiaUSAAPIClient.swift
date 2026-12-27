@@ -17,7 +17,7 @@ import FoundationNetworking
 
 // MARK: - Kia USA API Client
 
-@MainActor
+@BetterBlueActor
 public final class KiaUSAAPIClient: APIClientBase, APIClientProtocol {
 
     // MARK: - Constants
@@ -41,7 +41,7 @@ public final class KiaUSAAPIClient: APIClientBase, APIClientProtocol {
     // Device ID is a simple uppercase UUID (matches Python: str(uuid.uuid4()).upper())
     // Read dynamically from configuration so registerDevice() updates take effect,
     // falling back to a per-client UUID when configuration.deviceId is nil.
-    private let fallbackDeviceId: String
+    nonisolated private let fallbackDeviceId: String
     var deviceId: String {
         configuration.deviceId ?? fallbackDeviceId
     }
@@ -57,12 +57,12 @@ public final class KiaUSAAPIClient: APIClientBase, APIClientProtocol {
         generateUUID5(namespace: Self.dnsNamespaceUUID, name: deviceId).uuidString.lowercased()
     }
 
-    public override init(configuration: APIClientConfiguration, urlSession: URLSession = .shared) {
+    nonisolated public override init(configuration: APIClientConfiguration, urlSession: URLSession = .shared) {
         self.fallbackDeviceId = configuration.deviceId ?? UUID().uuidString.uppercased()
         super.init(configuration: configuration, urlSession: urlSession)
     }
 
-    public override var apiName: String { "KiaUSA" }
+    nonisolated public override var apiName: String { "KiaUSA" }
 
     // MARK: - Headers
 
@@ -113,7 +113,7 @@ public final class KiaUSAAPIClient: APIClientBase, APIClientProtocol {
 
     // MARK: - APIClientProtocol Implementation
 
-    public func optionalFeaturesSupported() -> [OptionalAPIFeature] {
+    nonisolated public func optionalFeaturesSupported() -> [OptionalAPIFeature] {
         [.mfa, .surroundView, .surroundViewCapture]
     }
 

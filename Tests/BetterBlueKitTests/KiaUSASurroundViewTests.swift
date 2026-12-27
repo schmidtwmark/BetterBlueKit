@@ -49,7 +49,7 @@ struct KiaUSASurroundViewTests {
         return data
     }
 
-    @MainActor
+    @BetterBlueActor
     private func makeClient() -> KiaUSAAPIClient {
         KiaUSAAPIClient(configuration: APIClientConfiguration(
             region: .usa,
@@ -101,7 +101,7 @@ struct KiaUSASurroundViewTests {
     }
 
     @Test("A capture's imagery and metadata parse")
-    @MainActor func testParsesCapture() throws {
+    @BetterBlueActor func testParsesCapture() throws {
         let captures = try makeClient().parseKiaSurroundViewResponse(
             makePayload(entries: [(id: 501, utc: "20260826003935", marker: 0x11)]),
             for: makeVehicle()
@@ -119,7 +119,7 @@ struct KiaUSASurroundViewTests {
     /// `offset` is the vehicle's local timezone and is deliberately
     /// ignored — the app renders capture times in the user's own zone.
     @Test("location.syncDate.utc is read as UTC")
-    @MainActor func testTimestampIsUTC() throws {
+    @BetterBlueActor func testTimestampIsUTC() throws {
         let capture = try #require(try makeClient().parseKiaSurroundViewResponse(
             makePayload(entries: [(id: 501, utc: "20260826003935", marker: 0x11)]),
             for: makeVehicle()
@@ -139,7 +139,7 @@ struct KiaUSASurroundViewTests {
     /// the decoder must fall back to one whole-frame composite tile
     /// rather than inventing Hyundai's panel widths.
     @Test("A capture with no imageSize and no readable dimensions stays whole")
-    @MainActor func testNoImageSizeFallsBackToComposite() throws {
+    @BetterBlueActor func testNoImageSizeFallsBackToComposite() throws {
         let capture = try #require(try makeClient().parseKiaSurroundViewResponse(
             makePayload(entries: [(id: 501, utc: "20260826003935", marker: 0x11)]),
             for: makeVehicle()
@@ -157,7 +157,7 @@ struct KiaUSASurroundViewTests {
     /// this the whole capture renders as one unreadable 6:1 strip and the
     /// camera picker disappears.
     @Test("A real 4472x720 Kia capture tiles into five camera views")
-    @MainActor func testRealCaptureTilesFromFrameDimensions() throws {
+    @BetterBlueActor func testRealCaptureTilesFromFrameDimensions() throws {
         let image = sizedJPEG(width: 4472, height: 720).base64EncodedString()
         let payload = Data("""
         {"payload": {"svmInfos": [{
@@ -180,7 +180,7 @@ struct KiaUSASurroundViewTests {
     /// Heading sits at `location.head`, beside the fix rather than inside
     /// it — confirmed against a live capture.
     @Test("Heading is read from location.head")
-    @MainActor func testHeadingIsRead() throws {
+    @BetterBlueActor func testHeadingIsRead() throws {
         let capture = try #require(try makeClient().parseKiaSurroundViewResponse(
             makePayload(entries: [(id: 501, utc: "20260826003935", marker: 0x11)]),
             for: makeVehicle()
@@ -193,7 +193,7 @@ struct KiaUSASurroundViewTests {
     /// shape leaves them unmapped rather than guessing key names, and
     /// they must read as "not reported" rather than as "closed".
     @Test("Door and trunk state Kia never sends stays nil")
-    @MainActor func testUnmappedFieldsAreNil() throws {
+    @BetterBlueActor func testUnmappedFieldsAreNil() throws {
         let capture = try #require(try makeClient().parseKiaSurroundViewResponse(
             makePayload(entries: [(id: 501, utc: "20260826003935", marker: 0x11)]),
             for: makeVehicle()
@@ -208,7 +208,7 @@ struct KiaUSASurroundViewTests {
     /// that only carries `svmImage` has no image as far as Kia is
     /// concerned, and must be skipped rather than half-parsed.
     @Test("A Hyundai-shaped entry is not mistaken for a Kia one")
-    @MainActor func testHyundaiKeysAreNotRead() throws {
+    @BetterBlueActor func testHyundaiKeysAreNotRead() throws {
         let payload = Data("""
         {"payload": {"svmInfos": [{
           "svmId": 1,
@@ -222,7 +222,7 @@ struct KiaUSASurroundViewTests {
     }
 
     @Test("Captures are returned newest first")
-    @MainActor func testSortedNewestFirst() throws {
+    @BetterBlueActor func testSortedNewestFirst() throws {
         let captures = try makeClient().parseKiaSurroundViewResponse(
             makePayload(entries: [
                 (id: 1, utc: "20260713192923", marker: 0x11),
@@ -240,7 +240,7 @@ struct KiaUSASurroundViewTests {
     /// An account that has never taken a capture gets a well-formed
     /// payload with nothing in it — that is not an error.
     @Test("An empty gallery parses as no captures")
-    @MainActor func testEmptyGallery() throws {
+    @BetterBlueActor func testEmptyGallery() throws {
         let payload = Data("""
         {"status": {"statusCode": 0, "errorCode": 0}, "payload": {"svmInfos": []}}
         """.utf8)
@@ -249,7 +249,7 @@ struct KiaUSASurroundViewTests {
     }
 
     @Test("A response without a payload throws")
-    @MainActor func testMissingPayloadThrows() throws {
+    @BetterBlueActor func testMissingPayloadThrows() throws {
         let payload = Data(#"{"status": {"statusCode": 0, "errorCode": 0}}"#.utf8)
 
         #expect(throws: APIError.self) {
@@ -261,7 +261,7 @@ struct KiaUSASurroundViewTests {
     /// HTTP 200 body, so the parser has to check it before walking the
     /// payload — otherwise a session error surfaces as a parse failure.
     @Test("A Kia error envelope surfaces as its own error")
-    @MainActor func testErrorEnvelopeThrows() throws {
+    @BetterBlueActor func testErrorEnvelopeThrows() throws {
         let payload = Data("""
         {"status": {"statusCode": 1, "errorCode": 1005, "errorMessage": "Session expired"}}
         """.utf8)
@@ -327,7 +327,7 @@ struct KiaUSASurroundViewTests {
         override func stopLoading() {}
     }
 
-    @MainActor
+    @BetterBlueActor
     private func makeStubbedClient() -> KiaUSAAPIClient {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [StubProtocol.self]
@@ -374,7 +374,7 @@ struct KiaUSASurroundViewTests {
     /// all ten up front spends ~2.8 MB on nine pictures nobody asked to
     /// see.
     @Test("Listing loads only the newest capture's imagery")
-    @MainActor func testListingLoadsOnlyNewest() async throws {
+    @BetterBlueActor func testListingLoadsOnlyNewest() async throws {
         StubProtocol.reset([
             "lbs/svm/inquire": [(200, inquireBody(ids: [1, 2, 3]))],
             "lbs/svm/info": [(200, infoBody(marker: 0x11))]
@@ -395,7 +395,7 @@ struct KiaUSASurroundViewTests {
     /// A capture without imagery still has to be listable and orderable —
     /// the history menu shows its timestamp before anything is fetched.
     @Test("Unloaded captures still carry their metadata")
-    @MainActor func testUnloadedCapturesCarryMetadata() async throws {
+    @BetterBlueActor func testUnloadedCapturesCarryMetadata() async throws {
         StubProtocol.reset([
             "lbs/svm/inquire": [(200, inquireBody(ids: [1, 2]))],
             "lbs/svm/info": [(200, infoBody(marker: 0x11))]
@@ -414,7 +414,7 @@ struct KiaUSASurroundViewTests {
 
     /// Selecting an older capture fetches exactly its own image.
     @Test("Imagery loads on demand, once")
-    @MainActor func testImageryLoadsOnDemand() async throws {
+    @BetterBlueActor func testImageryLoadsOnDemand() async throws {
         StubProtocol.reset([
             "lbs/svm/inquire": [(200, inquireBody(ids: [1, 2]))],
             "lbs/svm/info": [(200, infoBody(marker: 0x11))]
@@ -443,7 +443,7 @@ struct KiaUSASurroundViewTests {
     /// Callers shouldn't have to check before calling — an already-loaded
     /// capture is returned untouched, with no request.
     @Test("Loading an already-loaded capture is a no-op")
-    @MainActor func testLoadingLoadedCaptureIsNoOp() async throws {
+    @BetterBlueActor func testLoadingLoadedCaptureIsNoOp() async throws {
         StubProtocol.reset([
             "lbs/svm/inquire": [(200, inquireBody(ids: [1]))],
             "lbs/svm/info": [(200, infoBody(marker: 0x11))]
@@ -473,7 +473,7 @@ struct KiaUSASurroundViewTests {
     /// path yields five 960-wide panels instead, so this can only pass if
     /// the stated array was actually read.
     @Test("A stated imageSize from lbs/svm/info is used, not inferred")
-    @MainActor func testStatedImageSizeIsMerged() async throws {
+    @BetterBlueActor func testStatedImageSizeIsMerged() async throws {
         let image = sizedJPEG(width: 4472, height: 720).base64EncodedString()
         StubProtocol.reset([
             "lbs/svm/inquire": [(200, inquireBody(ids: [1]))],
@@ -499,7 +499,7 @@ struct KiaUSASurroundViewTests {
 
     /// The real shape: `info` states the same geometry Hyundai does.
     @Test("The real Kia imageSize tiles into five camera views")
-    @MainActor func testRealStatedImageSize() async throws {
+    @BetterBlueActor func testRealStatedImageSize() async throws {
         let image = sizedJPEG(width: 4472, height: 720).base64EncodedString()
         StubProtocol.reset([
             "lbs/svm/inquire": [(200, inquireBody(ids: [1]))],
@@ -526,7 +526,7 @@ struct KiaUSASurroundViewTests {
     /// The index entry still supplies anything the detail omits — the
     /// merge overlays, it does not replace.
     @Test("Index metadata survives the merge when the detail omits it")
-    @MainActor func testIndexMetadataSurvivesMerge() async throws {
+    @BetterBlueActor func testIndexMetadataSurvivesMerge() async throws {
         let image = sizedJPEG(width: 4472, height: 720).base64EncodedString()
         StubProtocol.reset([
             "lbs/svm/inquire": [(200, inquireBody(ids: [1]))],
@@ -557,7 +557,7 @@ struct KiaUSASurroundViewTests {
     /// A capture is immutable once uploaded, so re-listing must not
     /// re-download the one image it does load.
     @Test("Re-listing an unchanged gallery downloads no imagery again")
-    @MainActor func testUnchangedGalleryIsNotRefetched() async throws {
+    @BetterBlueActor func testUnchangedGalleryIsNotRefetched() async throws {
         StubProtocol.reset([
             "lbs/svm/inquire": [(200, inquireBody(ids: [1, 2, 3]))],
             "lbs/svm/info": [(200, infoBody(marker: 0x11))]
@@ -578,7 +578,7 @@ struct KiaUSASurroundViewTests {
     /// What the capture poll costs: one listing, and one image only when
     /// something new has actually landed.
     @Test("A new capture costs one image fetch")
-    @MainActor func testOnlyNewCapturesAreFetched() async throws {
+    @BetterBlueActor func testOnlyNewCapturesAreFetched() async throws {
         StubProtocol.reset([
             "lbs/svm/inquire": [
                 (200, inquireBody(ids: [1, 2])),
@@ -602,7 +602,7 @@ struct KiaUSASurroundViewTests {
     /// Loaded on demand, then removed from the gallery, then restored — it
     /// has to be downloaded again, which proves it was evicted.
     @Test("A deleted capture is dropped from the cache")
-    @MainActor func testDeletedCaptureIsEvicted() async throws {
+    @BetterBlueActor func testDeletedCaptureIsEvicted() async throws {
         StubProtocol.reset([
             "lbs/svm/inquire": [
                 (200, inquireBody(ids: [1, 2])),
@@ -640,7 +640,7 @@ struct KiaUSASurroundViewTests {
     /// report would carry — which is exactly how a response that nests the
     /// image somewhere unexpected would present.
     @Test("A total image-fetch failure throws rather than reporting an empty gallery")
-    @MainActor func testTotalImageFailureThrows() async {
+    @BetterBlueActor func testTotalImageFailureThrows() async {
         StubProtocol.reset([
             "lbs/svm/inquire": [(200, inquireBody(ids: [1, 2]))],
             "lbs/svm/info": [(200, #"{"status":{"statusCode":0,"errorCode":0},"payload":{}}"#)]
@@ -656,7 +656,7 @@ struct KiaUSASurroundViewTests {
     /// re-authenticate and retry. Swallowing it into an empty result
     /// leaves the user staring at "No Captures Yet" with no recovery.
     @Test("A session error during the image pass propagates for re-authentication")
-    @MainActor func testSessionErrorPropagates() async {
+    @BetterBlueActor func testSessionErrorPropagates() async {
         StubProtocol.reset([
             "lbs/svm/inquire": [(200, inquireBody(ids: [1, 2, 3]))],
             "lbs/svm/info": [(200, #"""
@@ -679,7 +679,7 @@ struct KiaUSASurroundViewTests {
     /// handing back an unloaded capture — the screen has to be able to
     /// tell the user why that picture didn't appear.
     @Test("A failed on-demand load throws")
-    @MainActor func testFailedOnDemandLoadThrows() async throws {
+    @BetterBlueActor func testFailedOnDemandLoadThrows() async throws {
         StubProtocol.reset([
             "lbs/svm/inquire": [(200, inquireBody(ids: [1, 2]))],
             "lbs/svm/info": [
@@ -705,7 +705,7 @@ struct KiaUSASurroundViewTests {
     /// gallery shipped months before the trigger was found, and any
     /// future region with the same asymmetry gets the split for free.
     @Test("Kia US advertises both the gallery and the capture trigger")
-    @MainActor func testCapabilities() {
+    @BetterBlueActor func testCapabilities() {
         let client = makeClient()
         #expect(client.supportsSurroundView())
         #expect(client.supportsSurroundViewCapture())
@@ -717,7 +717,7 @@ struct KiaUSASurroundViewTests {
     /// pin down the exact call: the path, and the empty body that
     /// `inquire` also uses.
     @Test("Requesting a capture posts an empty body to lbs/svm/req")
-    @MainActor func testRequestCapturePath() async throws {
+    @BetterBlueActor func testRequestCapturePath() async throws {
         StubProtocol.reset([
             "lbs/svm/req": [(200, #"{"status":{"statusCode":0,"errorCode":0}}"#)]
         ])
@@ -738,7 +738,7 @@ struct KiaUSASurroundViewTests {
     /// capture returned as accepted and the app polled for a picture that
     /// was never taken.
     @Test("An unrecognised refusal code still fails the capture request")
-    @MainActor func testUnrecognisedRefusalThrows() async {
+    @BetterBlueActor func testUnrecognisedRefusalThrows() async {
         StubProtocol.reset([
             "lbs/svm/req": [(200, #"""
             {"status":{"statusCode":1,"errorType":1,"errorCode":9000,
@@ -758,7 +758,7 @@ struct KiaUSASurroundViewTests {
     /// rejected must not read as accepted — the UI would otherwise sit
     /// waiting for a capture that was never taken.
     @Test("A refused capture request throws")
-    @MainActor func testRequestCaptureSurfacesErrors() async {
+    @BetterBlueActor func testRequestCaptureSurfacesErrors() async {
         StubProtocol.reset([
             "lbs/svm/req": [(200, #"""
             {"status":{"statusCode":1,"errorCode":1005,"errorMessage":"Session expired"}}

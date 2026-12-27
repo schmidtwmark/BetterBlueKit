@@ -64,7 +64,7 @@ private final class LogBox: @unchecked Sendable {
 extension StubServerSuites {
 
     @Suite("Hyundai and Kia China")
-    @MainActor
+    @BetterBlueActor
     struct HyundaiChinaTests {
 
         private func client(

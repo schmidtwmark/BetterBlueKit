@@ -75,7 +75,7 @@ private enum Sample {
 extension StubServerSuites {
 
     @Suite("Hyundai Japan")
-    @MainActor
+    @BetterBlueActor
     struct HyundaiJapanTests {
 
         private func client(

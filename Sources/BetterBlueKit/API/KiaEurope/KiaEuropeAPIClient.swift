@@ -15,7 +15,7 @@ import Foundation
 
 // MARK: - Kia Europe API Client
 
-@MainActor
+@BetterBlueActor
 public final class KiaEuropeAPIClient: APIClientBase, APIClientProtocol, EuropeCCSPClient {
 
     // MARK: - Constants
@@ -39,7 +39,7 @@ public final class KiaEuropeAPIClient: APIClientBase, APIClientProtocol, EuropeC
     var authBaseURL: String { "https://idpconnect-eu.kia.com" }
     var apiHost = Brand.kiaBaseUrl(region: Region.europe).replacing(/https:\/\//, with: "")
 
-    public override var apiName: String { "KiaEurope" }
+    nonisolated public override var apiName: String { "KiaEurope" }
 
     // MARK: - Overrides
 

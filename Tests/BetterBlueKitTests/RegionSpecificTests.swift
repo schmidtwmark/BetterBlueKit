@@ -227,7 +227,7 @@ struct RegionSpecificTests {
 
     // MARK: - Canada parsing extras
 
-    @MainActor @Test("Canada status parsing includes engine/acc/remote flags")
+    @BetterBlueActor @Test("Canada status parsing includes engine/acc/remote flags")
     func testCanadaStatusParsingExtraFlags() throws {
         let status: [String: Any] = [
             "engine": true,
@@ -286,7 +286,7 @@ struct RegionSpecificTests {
         #expect(statusResult.tirePressureWarning?.warningDescription == "FL")
     }
 
-    @MainActor @Test("Canada location response parsing reads fndmcr coordinates")
+    @BetterBlueActor @Test("Canada location response parsing reads fndmcr coordinates")
     func testCanadaLocationResponseParsing() throws {
         let json: [String: Any] = [
             "responseHeader": ["responseCode": 0],
@@ -314,7 +314,7 @@ struct RegionSpecificTests {
         #expect(location.longitude == -79.3832)
     }
 
-    @MainActor @Test("Canada status parsing uses injected vehicle location coordinates")
+    @BetterBlueActor @Test("Canada status parsing uses injected vehicle location coordinates")
     func testCanadaStatusParsingInjectedLocation() throws {
         let status: [String: Any] = [
             "doorLock": true,
@@ -363,7 +363,7 @@ struct RegionSpecificTests {
     // MARK: - API Client Creation Tests
 
     @Test("API client creation for supported regions")
-    @MainActor func testAPIClientCreationForSupportedRegions() throws {
+    @BetterBlueActor func testAPIClientCreationForSupportedRegions() throws {
         // Hyundai USA should create successfully
         let hyundaiUSAConfig = APIClientConfiguration(
             region: .usa,
@@ -443,7 +443,7 @@ struct RegionSpecificTests {
     }
 
     @Test("API client creation for unsupported regions throws")
-    @MainActor func testAPIClientCreationForUnsupportedRegions() {
+    @BetterBlueActor func testAPIClientCreationForUnsupportedRegions() {
         let unsupportedConfigs: [(Region, Brand)] = [
             (.china, .genesis),
             (.india, .genesis),

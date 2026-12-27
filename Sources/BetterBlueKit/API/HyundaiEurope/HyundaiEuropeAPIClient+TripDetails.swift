@@ -11,7 +11,7 @@ import Foundation
 
 extension HyundaiEuropeAPIClient {
 
-    public func optionalFeaturesSupported() -> [OptionalAPIFeature] {
+    nonisolated public func optionalFeaturesSupported() -> [OptionalAPIFeature] {
         [.evTripSummary, .evTripInfo]
     }
 

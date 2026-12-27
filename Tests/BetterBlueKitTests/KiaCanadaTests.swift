@@ -165,7 +165,7 @@ struct KiaCanadaTests {
         )
     }
 
-    @MainActor
+    @BetterBlueActor
     private func makeClient(
         brand: Brand, pin: String = "1234", accountId: UUID = UUID(), replies: [String: String] = [:]
     ) -> HyundaiCanadaAPIClient {
@@ -192,7 +192,7 @@ struct KiaCanadaTests {
     // MARK: Wiring
 
     @Test("Factory builds the shared Canada client for Kia")
-    @MainActor func factory() throws {
+    @BetterBlueActor func factory() throws {
         let client = try createBetterBlueKitAPIClient(configuration: Self.configuration(brand: .kia))
         #expect(client is HyundaiCanadaAPIClient)
     }
@@ -205,7 +205,7 @@ struct KiaCanadaTests {
     }
 
     @Test("Kia advertises MFA only; Hyundai keeps surround view")
-    @MainActor func optionalFeatures() {
+    @BetterBlueActor func optionalFeatures() {
         #expect(makeClient(brand: .kia).optionalFeaturesSupported() == [.mfa])
         #expect(
             makeClient(brand: .hyundai).optionalFeaturesSupported()
@@ -216,7 +216,7 @@ struct KiaCanadaTests {
     // MARK: Headers
 
     @Test("Kia logs in on kiaconnect.ca with the web-portal headers")
-    @MainActor func kiaLogin() async throws {
+    @BetterBlueActor func kiaLogin() async throws {
         _ = try await makeClient(brand: .kia).login()
 
         let login = try request(to: "v2/login")
@@ -234,7 +234,7 @@ struct KiaCanadaTests {
     }
 
     @Test("Hyundai login is unchanged")
-    @MainActor func hyundaiLogin() async throws {
+    @BetterBlueActor func hyundaiLogin() async throws {
         let client = makeClient(brand: .hyundai)
         _ = try await client.login()
 
@@ -250,7 +250,7 @@ struct KiaCanadaTests {
     }
 
     @Test("Hyundai's default header set is exactly what it was")
-    @MainActor func hyundaiHeaderSet() {
+    @BetterBlueActor func hyundaiHeaderSet() {
         let client = makeClient(brand: .hyundai)
         #expect(client.headers() == [
             "User-Agent": "okhttp/4.12.0",
@@ -266,7 +266,7 @@ struct KiaCanadaTests {
     }
 
     @Test("Kia's default header set matches the reference's portal profile")
-    @MainActor func kiaHeaderSet() {
+    @BetterBlueActor func kiaHeaderSet() {
         let client = makeClient(brand: .kia)
         #expect(client.headers() == [
             "client_id": "HATAHSPACA0232141ED9722C67715A0B",
@@ -290,7 +290,7 @@ struct KiaCanadaTests {
     }
 
     @Test("vrfypin omits Vehicleid for Kia only", arguments: [(Brand.kia, String?.none), (.hyundai, "VEHICLE-1")])
-    @MainActor func verifyPin(brand: Brand, vehicleId: String?) async throws {
+    @BetterBlueActor func verifyPin(brand: Brand, vehicleId: String?) async throws {
         try await makeClient(brand: brand).sendCommand(for: Self.vehicle, command: .lock, authToken: Self.token)
 
         let pin = try request(to: "vrfypin")
@@ -300,7 +300,7 @@ struct KiaCanadaTests {
     }
 
     @Test("Kia's ordinary commands stay on the portal channel")
-    @MainActor func kiaCommandHeaders() async throws {
+    @BetterBlueActor func kiaCommandHeaders() async throws {
         try await makeClient(brand: .kia).sendCommand(for: Self.vehicle, command: .lock, authToken: Self.token)
 
         let lock = try request(to: "drlck")
@@ -312,7 +312,7 @@ struct KiaCanadaTests {
     @Test("A captcha challenge isn't reported as a wrong password for Kia", arguments: [
         (Brand.kia, APIError.ErrorType.general), (.hyundai, .invalidCredentials)
     ])
-    @MainActor func captchaChallenge(brand: Brand, errorType: APIError.ErrorType) {
+    @BetterBlueActor func captchaChallenge(brand: Brand, errorType: APIError.ErrorType) {
         let error = #expect(throws: APIError.self) {
             try makeClient(brand: brand).parseCanadaLoginResponse(Data(Self.failure("7549").utf8))
         }
@@ -320,7 +320,7 @@ struct KiaCanadaTests {
     }
 
     @Test("A refused verification code isn't reported as a captcha", arguments: [Brand.kia, .hyundai])
-    @MainActor func refusedCode(brand: Brand) async {
+    @BetterBlueActor func refusedCode(brand: Brand) async {
         // `validateotp` has answered 7549 too (hyundai_kia_connect_api#1169).
         let client = makeClient(brand: brand, replies: ["validateotp": Self.failure("7549")])
         client.mfaOtpKey = "key"
@@ -335,7 +335,7 @@ struct KiaCanadaTests {
         (Brand.kia, "kiaconnect.ca", "CWP", String?.some("https://kiaconnect.ca/remote/")),
         (.hyundai, "mybluelink.ca", "SPA", nil)
     ])
-    @MainActor func locationHeaders(brand: Brand, host: String, channel: String, referer: String?) async throws {
+    @BetterBlueActor func locationHeaders(brand: Brand, host: String, channel: String, referer: String?) async throws {
         let client = makeClient(brand: brand)
         _ = try await client.fetchVehicleStatus(for: Self.vehicle, authToken: Self.token, cached: true)
 
@@ -352,7 +352,7 @@ struct KiaCanadaTests {
 
     /// Refreshes on a new client, as the self-hosted server does for every
     /// call, and returns how many times that sent the PIN.
-    @MainActor
+    @BetterBlueActor
     private func pinChecksInRefresh(
         brand: Brand = .kia, pin: String = "1234", accountId: UUID, replies: [String: String] = [:]
     ) async throws -> Int {
@@ -363,7 +363,7 @@ struct KiaCanadaTests {
     }
 
     @Test("Status refreshes don't send a refused PIN again", arguments: [Brand.kia, .hyundai])
-    @MainActor func refusedPin(brand: Brand) async throws {
+    @BetterBlueActor func refusedPin(brand: Brand) async throws {
         let accountId = UUID()
         let refusal = ["vrfypin": Self.failure("7312")]
         #expect(try await pinChecksInRefresh(brand: brand, accountId: accountId, replies: refusal) == 1)
@@ -374,7 +374,7 @@ struct KiaCanadaTests {
     }
 
     @Test("Location lookups resume once a command's PIN check passes")
-    @MainActor func unlockedPin() async throws {
+    @BetterBlueActor func unlockedPin() async throws {
         let accountId = UUID()
         let locked = ["vrfypin": Self.failure("7316")]
         #expect(try await pinChecksInRefresh(accountId: accountId, replies: locked) == 1)
@@ -386,7 +386,7 @@ struct KiaCanadaTests {
     }
 
     @Test("An expired PIN token isn't taken for a refused PIN")
-    @MainActor func expiredPinToken() async throws {
+    @BetterBlueActor func expiredPinToken() async throws {
         let accountId = UUID()
         let expired = ["fndmcr": Self.failure("7313")]
         #expect(try await pinChecksInRefresh(accountId: accountId, replies: expired) == 1)
@@ -394,7 +394,7 @@ struct KiaCanadaTests {
     }
 
     @Test("Kia charge limits use the SPA channel, remote referer, and priority")
-    @MainActor func kiaChargeLimitHeaders() async throws {
+    @BetterBlueActor func kiaChargeLimitHeaders() async throws {
         let client = makeClient(brand: .kia)
         try await client.sendCommand(
             for: Self.vehicle, command: .setTargetSOC(acLevel: 80, dcLevel: 90), authToken: Self.token
@@ -409,7 +409,7 @@ struct KiaCanadaTests {
     }
 
     @Test("Hyundai charge limits are unchanged")
-    @MainActor func hyundaiChargeLimitHeaders() async throws {
+    @BetterBlueActor func hyundaiChargeLimitHeaders() async throws {
         try await makeClient(brand: .hyundai).sendCommand(
             for: Self.vehicle, command: .setTargetSOC(acLevel: 80, dcLevel: 90), authToken: Self.token
         )
@@ -423,7 +423,7 @@ struct KiaCanadaTests {
     // MARK: Parsing
 
     @Test("Parses a Kia vehicle list")
-    @MainActor func vehicleList() async throws {
+    @BetterBlueActor func vehicleList() async throws {
         let vehicles = try await makeClient(brand: .kia).fetchVehicles(authToken: Self.token)
 
         let vehicle = try #require(vehicles.first)
@@ -435,7 +435,7 @@ struct KiaCanadaTests {
     }
 
     @Test("Parses a Kia cached status with the next-service odometer")
-    @MainActor func cachedStatus() async throws {
+    @BetterBlueActor func cachedStatus() async throws {
         let client = makeClient(brand: .kia)
         let vehicle = try #require(try await client.fetchVehicles(authToken: Self.token).first)
         let status = try await client.fetchVehicleStatus(for: vehicle, authToken: Self.token, cached: true)
@@ -453,7 +453,7 @@ struct KiaCanadaTests {
     ]
 
     @Test("Reads each tire lamp", arguments: tireLamps)
-    @MainActor func tireLamp(lit: String) throws {
+    @BetterBlueActor func tireLamp(lit: String) throws {
         let lamps = Dictionary(uniqueKeysWithValues: Self.tireLamps.map { ($0, $0 == lit ? 1 : 0) })
         let body = try JSONSerialization.data(withJSONObject: [
             "responseHeader": ["responseCode": 0],

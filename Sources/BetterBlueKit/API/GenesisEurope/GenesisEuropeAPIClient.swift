@@ -15,7 +15,7 @@ import Foundation
 
 // MARK: - Genesis Europe API Client
 
-@MainActor
+@BetterBlueActor
 public final class GenesisEuropeAPIClient: APIClientBase, APIClientProtocol, EuropeCCSPClient {
 
     // MARK: - Constants
@@ -41,7 +41,7 @@ public final class GenesisEuropeAPIClient: APIClientBase, APIClientProtocol, Eur
     var authBaseURL: String { Self.brandSpec.cciConfig.idpHost }
     var apiHost: String { baseURL.replacing(/https:\/\//, with: "") }
 
-    public override var apiName: String { "GenesisEurope" }
+    nonisolated public override var apiName: String { "GenesisEurope" }
 
     // MARK: - Overrides
 

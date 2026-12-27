@@ -98,7 +98,7 @@ struct VehicleCommandsTests {
 
     // MARK: - VehicleCommand Tests
 
-    @MainActor
+    @BetterBlueActor
     @Test(arguments: [
         (VehicleCommand.startCharge, FuelType.gas),
         (.startCharge, .electric),

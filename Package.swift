@@ -13,6 +13,11 @@ let package = Package(
             name: "BetterBlueKit",
             targets: ["BetterBlueKit"]
         ),
+        .library(
+            name: "BetterBlueKitC",
+            type: .dynamic,
+            targets: ["BetterBlueKitC"]
+        ),
         .executable(
             name: "bbcli",
             targets: ["bbcli"]
@@ -31,7 +36,11 @@ let package = Package(
         .target(
             name: "BetterBlueKit",
             dependencies: [
-                .product(name: "Crypto", package: "swift-crypto", condition: .when(platforms: [.linux]))
+                .product(
+                    name: "Crypto",
+                    package: "swift-crypto",
+                    condition: .when(platforms: [.linux, .android, .windows, .openbsd, .wasi])
+                )
             ],
             path: "Sources/BetterBlueKit",
             resources: [
@@ -48,6 +57,16 @@ let package = Package(
             ],
             // plugins: [.plugin(name: "SwiftLintBuildToolPlugin", package: "SwiftLintPlugins")],
         ),
+        .target(
+            name: "CBetterBlueKit",
+            path: "Sources/CBetterBlueKit",
+            publicHeadersPath: "include"
+        ),
+        .target(
+            name: "BetterBlueKitC",
+            dependencies: ["BetterBlueKit", "CBetterBlueKit"],
+            path: "Sources/BetterBlueKitC"
+        ),
         .executableTarget(
             name: "bbcli",
             dependencies: ["BetterBlueKit"],
@@ -55,7 +74,7 @@ let package = Package(
         ),
         .testTarget(
             name: "BetterBlueKitTests",
-            dependencies: ["BetterBlueKit"]
+            dependencies: ["BetterBlueKit", "BetterBlueKitC", "CBetterBlueKit"]
         )
     ],
     swiftLanguageModes: [.v5, .v6],

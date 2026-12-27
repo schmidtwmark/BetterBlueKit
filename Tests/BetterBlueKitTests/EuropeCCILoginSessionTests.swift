@@ -13,7 +13,11 @@ import Foundation
 #if canImport(FoundationNetworking)
 import FoundationNetworking
 #endif
-#if canImport(Glibc)
+#if canImport(Darwin)
+import Darwin
+#elseif canImport(Android)
+import Android
+#elseif canImport(Glibc)
 import Glibc
 #elseif canImport(Musl)
 import Musl
@@ -52,7 +56,7 @@ private final class LoopbackIDP: @unchecked Sendable {
         #if canImport(Glibc)
         let streamType = Int32(SOCK_STREAM.rawValue)
         #else
-        let streamType = SOCK_STREAM
+        let streamType = Int32(SOCK_STREAM)
         #endif
         let descriptor = socket(AF_INET, streamType, 0)
         guard descriptor >= 0 else { throw POSIXError(.EIO) }
@@ -189,7 +193,7 @@ private final class LoopbackIDP: @unchecked Sendable {
     }
 }
 
-@MainActor
+@BetterBlueActor
 @Suite("Europe CCI login session")
 struct EuropeCCILoginSessionTests {
 

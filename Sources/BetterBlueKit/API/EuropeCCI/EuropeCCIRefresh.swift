@@ -3,7 +3,7 @@ import Foundation
 /// EU clients using the same refresh credential can share its rotation.
 /// Keep the operation alive after cancellation so a spent token can still
 /// be replaced in every participating client.
-@MainActor
+@BetterBlueActor
 enum EuropeCCIRefresh {
     struct Key: Hashable {
         let accountId: UUID
@@ -13,8 +13,8 @@ enum EuropeCCIRefresh {
 
     private struct Waiter {
         let clientId: ObjectIdentifier
-        let notifyRotation: @MainActor (String) -> Void
-        let adoptRotation: @MainActor (String) -> Void
+        let notifyRotation: @BetterBlueActor (String) -> Void
+        let adoptRotation: @BetterBlueActor (String) -> Void
         var continuation: CheckedContinuation<AuthToken, Error>?
     }
 
@@ -33,9 +33,9 @@ enum EuropeCCIRefresh {
     static func run(
         for key: Key,
         clientId: ObjectIdentifier,
-        notifyRotation: @escaping @MainActor (String) -> Void,
-        adoptRotation: @escaping @MainActor (String) -> Void,
-        operation: @escaping @MainActor (_ recordRotation: (String) -> Void) async throws -> AuthToken
+        notifyRotation: @escaping @BetterBlueActor (String) -> Void,
+        adoptRotation: @escaping @BetterBlueActor (String) -> Void,
+        operation: @escaping @BetterBlueActor (_ recordRotation: (String) -> Void) async throws -> AuthToken
     ) async throws -> AuthToken {
         let id = UUID()
         let token = try await withTaskCancellationHandler {
@@ -83,7 +83,7 @@ enum EuropeCCIRefresh {
                 }
             }
         } onCancel: {
-            Task { @MainActor in
+            Task { @BetterBlueActor in
                 let continuation = inFlight[key]?.waiters[id]?.continuation
                 inFlight[key]?.waiters[id]?.continuation = nil
                 continuation?.resume(throwing: CancellationError())

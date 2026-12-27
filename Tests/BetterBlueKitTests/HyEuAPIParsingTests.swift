@@ -911,7 +911,7 @@ enum HyEuSampleJSON {
 struct HyEuAPIClientTests {
 
     @Test("HyEuAPIClient initialization")
-    @MainActor func testHyClientInitialization() {
+    @BetterBlueActor func testHyClientInitialization() {
         let config = APIClientConfiguration(
             region: .europe,
             brand: .hyundai,
@@ -934,7 +934,7 @@ struct HyEuAPIClientTests {
     /// fixed zone silently moved every trip to the previous day for users west
     /// of that zone, which is what #46 fixed.
     @Test("Trip summary day survives rendering in timezones east and west of UTC")
-    @MainActor func testTripSummaryDateIsTimezoneStable() throws {
+    @BetterBlueActor func testTripSummaryDateIsTimezoneStable() throws {
         let json = """
         {
           "resMsg": {
@@ -990,7 +990,7 @@ struct HyEuAPIClientTests {
     }
 
     @Test("Malformed drivingDate is skipped rather than fabricated")
-    @MainActor func testTripSummaryRejectsMalformedDate() throws {
+    @BetterBlueActor func testTripSummaryRejectsMalformedDate() throws {
         let json = """
         {
           "resMsg": {
@@ -1030,7 +1030,7 @@ struct HyEuAPIClientTests {
     /// BetterBlue#126: a UK account got 0909 on 20 Oct (CEST) for a trip the
     /// official app shows at 08:09 BST — 07:09 UTC.
     @Test("Individual trip times are read as Central European time")
-    @MainActor func testIndividualTripTimeIsCentralEuropean() throws {
+    @BetterBlueActor func testIndividualTripTimeIsCentralEuropean() throws {
         let json = """
         {
           "resMsg": {
@@ -1099,7 +1099,7 @@ struct HyJSONFormatTests {
     }
 
     @Test("HyEuAPIClient parsing")
-    @MainActor func testHyClientParsingGen5W() throws {
+    @BetterBlueActor func testHyClientParsingGen5W() throws {
         let data = Data(HyEuSampleJSON.vehicleStatusGen5W.utf8)
         let parkData = Data(HyEuSampleJSON.parkResponse.utf8)
         let vehicleData = Data(HyEuSampleJSON.vehiclesList.utf8)
@@ -1145,7 +1145,7 @@ struct HyJSONFormatTests {
     }
 
     @Test("HyEuAPIClient parsing")
-    @MainActor func testHyClientParsingCCNC() throws {
+    @BetterBlueActor func testHyClientParsingCCNC() throws {
         let data = Data(HyEuSampleJSON.vehicleStatusCCNC.utf8)
         let parkData = Data(HyEuSampleJSON.parkResponse.utf8)
         let vehicleData = Data(HyEuSampleJSON.vehiclesList.utf8)
@@ -1194,7 +1194,7 @@ struct HyJSONFormatTests {
     }
 
     @Test("CCS2 PHEV parses gasRange from FuelLevel/DTE.ICE and prefers DTE.EV for evRange (BetterBlue#139)")
-    @MainActor func testHyClientParsingCCS2PHEV() throws {
+    @BetterBlueActor func testHyClientParsingCCS2PHEV() throws {
         let json = """
         {
           "resMsg": {
@@ -1256,7 +1256,7 @@ struct HyJSONFormatTests {
     }
 
     @Test("CCS2 ICE parses gasRange from FuelLevel and DTE.Total")
-    @MainActor func testHyClientParsingCCS2ICE() throws {
+    @BetterBlueActor func testHyClientParsingCCS2ICE() throws {
         let json = """
         {
           "resMsg": {
@@ -1304,7 +1304,7 @@ struct HyJSONFormatTests {
     }
 
     @Test("Legacy EU PHEV parses both gasRange and evStatus")
-    @MainActor func testHyClientParsingLegacyPHEV() throws {
+    @BetterBlueActor func testHyClientParsingLegacyPHEV() throws {
         let json = """
         {
           "resMsg": {

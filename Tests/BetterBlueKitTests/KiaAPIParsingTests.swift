@@ -151,7 +151,7 @@ enum KiaSampleJSON {
 struct KiaAPIClientTests {
 
     @Test("KiaUSAAPIClient initialization")
-    @MainActor func testKiaClientInitialization() {
+    @BetterBlueActor func testKiaClientInitialization() {
         let config = APIClientConfiguration(
             region: .usa,
             brand: .kia,
@@ -168,7 +168,7 @@ struct KiaAPIClientTests {
     }
 
     @Test("KiaUSAAPIClient supports MFA")
-    @MainActor func testKiaClientSupportsMFA() {
+    @BetterBlueActor func testKiaClientSupportsMFA() {
         let config = APIClientConfiguration(
             region: .usa,
             brand: .kia,
@@ -182,7 +182,7 @@ struct KiaAPIClientTests {
         #expect(client.supportsMFA() == true)
     }
 
-    @MainActor private func makeKiaUSClient() -> KiaUSAAPIClient {
+    @BetterBlueActor private func makeKiaUSClient() -> KiaUSAAPIClient {
         KiaUSAAPIClient(configuration: APIClientConfiguration(
             region: .usa, brand: .kia, username: "test@example.com",
             password: "password123", pin: "0000", accountId: UUID()
@@ -199,7 +199,7 @@ struct KiaAPIClientTests {
     }
 
     @Test("Kia US climate always sends Fahrenheit (unit 1)")
-    @MainActor func testKiaUSClimateForcesFahrenheit() {
+    @BetterBlueActor func testKiaUSClimateForcesFahrenheit() {
         let client = makeKiaUSClient()
         var options = ClimateOptions()
         // Celsius preset — must be converted to F + unit 1.
@@ -214,7 +214,7 @@ struct KiaAPIClientTests {
     }
 
     @Test("Kia US climate clamps out-of-range temps to LOW/HIGH")
-    @MainActor func testKiaUSClimateClampsTemps() {
+    @BetterBlueActor func testKiaUSClimateClampsTemps() {
         let client = makeKiaUSClient()
         let vehicle = makeVehicle()
 
@@ -232,7 +232,7 @@ struct KiaAPIClientTests {
     }
 
     @Test("Kia US climate omits heatVentSeat when no seat is set")
-    @MainActor func testKiaUSClimateOmitsSeatsWhenUnset() {
+    @BetterBlueActor func testKiaUSClimateOmitsSeatsWhenUnset() {
         let client = makeKiaUSClient()
         let options = ClimateOptions() // all seats default 0, no ventilation
         let body = client.commandBody(for: .startClimate(options), vehicle: makeVehicle())
@@ -241,7 +241,7 @@ struct KiaAPIClientTests {
     }
 
     @Test("Kia US climate includes heatVentSeat when a seat is set")
-    @MainActor func testKiaUSClimateIncludesSeatsWhenSet() {
+    @BetterBlueActor func testKiaUSClimateIncludesSeatsWhenSet() {
         let client = makeKiaUSClient()
         var options = ClimateOptions()
         options.frontLeftSeat = 2 // driver seat heat level 2 (medium heat)

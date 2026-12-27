@@ -14,7 +14,6 @@ import Foundation
 /// - Fake/testing clients (app-specific)
 /// - Caching wrappers (app-specific)
 /// Those should be handled by the consuming application.
-@MainActor
 public func createBetterBlueKitAPIClient(
     configuration: APIClientConfiguration
 ) throws -> any APIClientProtocol {
@@ -34,7 +33,6 @@ public func createBetterBlueKitAPIClient(
 
 // MARK: - Hyundai Client Creation
 
-@MainActor
 private func createHyundaiClient(configuration: APIClientConfiguration) throws -> any APIClientProtocol {
     switch configuration.region {
     case .usa:
@@ -62,7 +60,6 @@ private func createHyundaiClient(configuration: APIClientConfiguration) throws -
 
 // MARK: - Genesis Client Creation
 
-@MainActor
 private func createGenesisClient(configuration: APIClientConfiguration) throws -> any APIClientProtocol {
     switch configuration.region {
     case .usa:
@@ -84,7 +81,6 @@ private func createGenesisClient(configuration: APIClientConfiguration) throws -
 
 // MARK: - Kia Client Creation
 
-@MainActor
 private func createKiaClient(configuration: APIClientConfiguration) throws -> any APIClientProtocol {
     switch configuration.region {
     case .usa:

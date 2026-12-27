@@ -25,7 +25,7 @@ struct HyundaiUSASurroundViewTests {
         return data
     }
 
-    @MainActor
+    @BetterBlueActor
     private func makeClient() -> HyundaiUSAAPIClient {
         HyundaiUSAAPIClient(configuration: APIClientConfiguration(
             region: .usa,
@@ -76,7 +76,7 @@ struct HyundaiUSASurroundViewTests {
     }
 
     @Test("A capture's imagery and metadata parse")
-    @MainActor func testParsesCapture() throws {
+    @BetterBlueActor func testParsesCapture() throws {
         let captures = try makeClient().parseUSASurroundViewResponse(
             makePayload(entries: [(time: "20260826003935", marker: 0x11)]),
             for: makeVehicle()
@@ -98,7 +98,7 @@ struct HyundaiUSASurroundViewTests {
     /// The `time` has no timezone in it — reading it as local time would
     /// shift every capture by the user's offset.
     @Test("gpsDetail.time is read as UTC")
-    @MainActor func testTimestampIsUTC() throws {
+    @BetterBlueActor func testTimestampIsUTC() throws {
         let capture = try #require(try makeClient().parseUSASurroundViewResponse(
             makePayload(entries: [(time: "20260826003935", marker: 0x11)]),
             for: makeVehicle()
@@ -117,7 +117,7 @@ struct HyundaiUSASurroundViewTests {
     /// timestamp then has to come from a top-level `time`, or every such
     /// capture collapses onto the same "unknown" id and loses its order.
     @Test("Timestamp falls back to a top-level time when gpsDetail is absent")
-    @MainActor func testTimestampFallsBackToTopLevel() throws {
+    @BetterBlueActor func testTimestampFallsBackToTopLevel() throws {
         let payload = Data("""
         {"svmDetails": [{"svmDetail": {
           "time": "20260826003935",
@@ -133,7 +133,7 @@ struct HyundaiUSASurroundViewTests {
     }
 
     @Test("Captures are returned newest first")
-    @MainActor func testSortedNewestFirst() throws {
+    @BetterBlueActor func testSortedNewestFirst() throws {
         let captures = try makeClient().parseUSASurroundViewResponse(
             makePayload(entries: [
                 (time: "20260713192923", marker: 0x11),
@@ -150,7 +150,7 @@ struct HyundaiUSASurroundViewTests {
 
     /// Doors and flags may arrive as 0/1 or as booleans; both must read.
     @Test("Door and trunk flags tolerate numbers and booleans")
-    @MainActor func testFlagsTolerant() throws {
+    @BetterBlueActor func testFlagsTolerant() throws {
         let payload = Data("""
         {"svmDetails": [{"svmDetail": {
           "time": "20260826003935",
@@ -173,7 +173,7 @@ struct HyundaiUSASurroundViewTests {
     }
 
     @Test("An entry with unusable imagery is skipped, not fatal")
-    @MainActor func testSkipsUndecodableEntry() throws {
+    @BetterBlueActor func testSkipsUndecodableEntry() throws {
         let payload = Data("""
         {"svmDetails": [{"svmDetail": {"time": "20260826003935", "svmImage": "bm90LWEtanBlZw=="}}]}
         """.utf8)
@@ -181,7 +181,7 @@ struct HyundaiUSASurroundViewTests {
     }
 
     @Test("A response without svmDetails throws")
-    @MainActor func testMissingDetailsThrows() {
+    @BetterBlueActor func testMissingDetailsThrows() {
         let payload = Data(#"{"status": "ok"}"#.utf8)
         #expect(throws: APIError.self) {
             try makeClient().parseUSASurroundViewResponse(payload, for: makeVehicle())
@@ -189,7 +189,7 @@ struct HyundaiUSASurroundViewTests {
     }
 
     @Test("Hyundai USA advertises surround view")
-    @MainActor func testCapabilityDeclared() {
+    @BetterBlueActor func testCapabilityDeclared() {
         #expect(makeClient().supportsSurroundView())
     }
 
@@ -198,7 +198,7 @@ struct HyundaiUSASurroundViewTests {
     /// and the client remaps that to `.featureNotSupported` so the UI can
     /// explain the missing hardware instead of showing a generic error.
     @Test("The 'does not support' 502 remaps to featureNotSupported")
-    @MainActor func testUnsupportedRemap() {
+    @BetterBlueActor func testUnsupportedRemap() {
         let refusal = APIError.serverError(
             #"Server error (502): {"errorCode":502,"errorMessage":"Your vehicle does not support this feature.","errorSubCode":"GEN","errorSubMessage":"Feature Status is OFF"}"#,
             apiName: "HyundaiUSA"

@@ -16,10 +16,10 @@ import Foundation
 
 // MARK: - Brazil API Client
 
-@MainActor
+@BetterBlueActor
 public final class HyundaiBrazilAPIClient: CCSPPasswordClient, APIClientProtocol {
 
-    public override var apiName: String { "HyundaiBrazil" }
+    nonisolated public override var apiName: String { "HyundaiBrazil" }
 
     /// How long a car gets to report after being woken, in nanoseconds. 25s
     /// matches upstream's `force_refresh_vehicle_state`.

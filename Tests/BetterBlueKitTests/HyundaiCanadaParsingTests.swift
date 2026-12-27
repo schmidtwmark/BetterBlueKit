@@ -78,7 +78,7 @@ enum HyundaiCanadaStatusSampleJSON {
 @Suite("Hyundai Canada Parsing")
 struct HyundaiCanadaParsingTests {
 
-    @MainActor
+    @BetterBlueActor
     private func makeClient() -> HyundaiCanadaAPIClient {
         let config = APIClientConfiguration(
             region: .canada,
@@ -118,7 +118,7 @@ struct HyundaiCanadaParsingTests {
     /// Before #98 this fell through to the `.electric` default, which hid the
     /// fuel range and gave a Palisade a phantom CCS1 charge port.
     @Test("fuelKindCode G is detected as gas, not electric")
-    @MainActor func testGasVehicleDetectedFromFuelKindCode() throws {
+    @BetterBlueActor func testGasVehicleDetectedFromFuelKindCode() throws {
         let vehicleData = try json(
             #"{"fuelKindCode": "G", "genType": "G1", "mainBatteryType": false, "modelName": "PALISADE"}"#
         )
@@ -126,7 +126,7 @@ struct HyundaiCanadaParsingTests {
     }
 
     @Test("fuelKindCode E and P map to electric and phev")
-    @MainActor func testElectricAndPhevFromFuelKindCode() throws {
+    @BetterBlueActor func testElectricAndPhevFromFuelKindCode() throws {
         let client = makeClient()
         #expect(client.detectFuelType(from: try json(#"{"fuelKindCode": "E"}"#)) == .electric)
         #expect(client.detectFuelType(from: try json(#"{"fuelKindCode": "P"}"#)) == .phev)
@@ -134,7 +134,7 @@ struct HyundaiCanadaParsingTests {
 
     /// `evStatus` is the older, more specific signal and must keep winning.
     @Test("evStatus still takes precedence over fuelKindCode")
-    @MainActor func testEvStatusWinsOverFuelKindCode() throws {
+    @BetterBlueActor func testEvStatusWinsOverFuelKindCode() throws {
         let vehicleData = try json(#"{"evStatus": "E", "fuelKindCode": "G"}"#)
         #expect(makeClient().detectFuelType(from: vehicleData) == .electric)
     }
@@ -146,7 +146,7 @@ struct HyundaiCanadaParsingTests {
     /// present (#98). The unit is the integer code 1 in the Canadian
     /// hyundai_kia_connect_api logs (kia_uvo#1017, #1190).
     @Test("Gas range parses Canada's dte block with a numeric unit")
-    @MainActor func testGasRangeFromDteNumericUnit() throws {
+    @BetterBlueActor func testGasRangeFromDteNumericUnit() throws {
         let statusData = try json(#"{"fuelLevel": 59, "dte": {"unit": 1, "value": 314}}"#)
 
         let range = try #require(
@@ -161,7 +161,7 @@ struct HyundaiCanadaParsingTests {
     /// rendered by that build's exporter. A real JSON boolean must still
     /// decode, and to the same unit.
     @Test("Gas range decodes a dte unit sent as a JSON boolean")
-    @MainActor func testGasRangeFromDteBooleanUnit() throws {
+    @BetterBlueActor func testGasRangeFromDteBooleanUnit() throws {
         let statusData = try json(#"{"fuelLevel": 59, "dte": {"unit": true, "value": 314}}"#)
 
         let range = try #require(
@@ -173,7 +173,7 @@ struct HyundaiCanadaParsingTests {
     }
 
     @Test("Gas range still accepts the distanceToEmpty spelling")
-    @MainActor func testGasRangeFallbackKey() throws {
+    @BetterBlueActor func testGasRangeFallbackKey() throws {
         let statusData = try json(#"{"fuelLevel": 40, "distanceToEmpty": {"unit": 1, "value": 210}}"#)
 
         let range = try #require(
@@ -184,7 +184,7 @@ struct HyundaiCanadaParsingTests {
     }
 
     @Test("Gas range is nil for an electric vehicle")
-    @MainActor func testGasRangeSkippedForEV() throws {
+    @BetterBlueActor func testGasRangeSkippedForEV() throws {
         let statusData = try json(#"{"fuelLevel": 59, "dte": {"unit": true, "value": 314}}"#)
         #expect(makeClient().parseCanadaGasRange(from: statusData, vehicle: makeVehicle(fuelType: .electric)) == nil)
     }
@@ -192,7 +192,7 @@ struct HyundaiCanadaParsingTests {
     // MARK: - Charge time remaining
 
     @Test("Charge ETA comes from remainTime2.atc")
-    @MainActor func testChargeTimeFromRemainTime2() throws {
+    @BetterBlueActor func testChargeTimeFromRemainTime2() throws {
         let data = Data(HyundaiCanadaStatusSampleJSON.tucsonPHEVCharging.utf8)
         let status = try makeClient().parseCanadaVehicleStatusResponse(data, for: makeVehicle(fuelType: .phev))
 
@@ -205,7 +205,7 @@ struct HyundaiCanadaParsingTests {
     /// whose minutes sit under `timeInterval`. The old fallback read a flat
     /// `value` and always got 0 — the Kia USA bug in BetterBlue#107.
     @Test("Charge ETA falls back to remainChargeTime's timeInterval when remainTime2 is absent")
-    @MainActor func testChargeTimeFallsBackToRemainChargeTime() throws {
+    @BetterBlueActor func testChargeTimeFallsBackToRemainChargeTime() throws {
         let data = Data(HyundaiCanadaStatusSampleJSON.evChargingRemainChargeTimeOnly.utf8)
         let status = try makeClient().parseCanadaVehicleStatusResponse(data, for: makeVehicle(fuelType: .electric))
 
@@ -226,7 +226,7 @@ struct HyundaiCanadaParsingTests {
         (#"{"responseCode": 1}"#, false),
         (#"{"responseCode": true}"#, false)
     ])
-    @MainActor func testResponseCodeShapes(raw: String, isSuccess: Bool) throws {
+    @BetterBlueActor func testResponseCodeShapes(raw: String, isSuccess: Bool) throws {
         let header = try json(raw)
         #expect(makeClient().isCanadaResponseSuccess(header["responseCode"]) == isSuccess)
     }
@@ -236,7 +236,7 @@ struct HyundaiCanadaParsingTests {
     /// Odometer readings arrive in the status payload only because the
     /// client injects them from `nxtsvc`; the shape is `{value, unit}`.
     @Test("Status odometer is parsed when present")
-    @MainActor func testStatusOdometerParsed() throws {
+    @BetterBlueActor func testStatusOdometerParsed() throws {
         let vehicle = makeVehicle(fuelType: .gas, odometer: 0)
         let data = Data(#"{"responseHeader": {"responseCode": 0}, "result": {"status": {"odometer": {"value": 45000, "unit": 1}}}}"#.utf8)
         let status = try makeClient().parseCanadaVehicleStatusResponse(data, for: vehicle)
@@ -245,7 +245,7 @@ struct HyundaiCanadaParsingTests {
     }
 
     @Test("Status odometer honours a miles unit code")
-    @MainActor func testStatusOdometerMilesUnit() throws {
+    @BetterBlueActor func testStatusOdometerMilesUnit() throws {
         let vehicle = makeVehicle(fuelType: .gas, odometer: 0)
         let data = Data(#"{"responseHeader": {"responseCode": 0}, "result": {"status": {"odometer": {"value": 12000, "unit": 3}}}}"#.utf8)
         let status = try makeClient().parseCanadaVehicleStatusResponse(data, for: vehicle)
@@ -262,7 +262,7 @@ struct HyundaiCanadaParsingTests {
         #"{"responseHeader": {"responseCode": 0}, "result": {"status": {"odometer": null}}}"#,
         #"{"responseHeader": {"responseCode": 0}, "result": {"status": {"fuelLevel": 60}}}"#
     ])
-    @MainActor func testUnreportedStatusOdometerIsNil(raw: String) throws {
+    @BetterBlueActor func testUnreportedStatusOdometerIsNil(raw: String) throws {
         let vehicle = makeVehicle(fuelType: .gas, odometer: 42000)
         let status = try makeClient().parseCanadaVehicleStatusResponse(Data(raw.utf8), for: vehicle)
         #expect(status.odometer == nil)
@@ -274,7 +274,7 @@ struct HyundaiCanadaParsingTests {
     /// odometer sits in `result.maintenanceInfo.currentOdometer` with its
     /// unit code alongside. None of the Canada status endpoints carry it.
     @Test("Next-service odometer parses from maintenanceInfo")
-    @MainActor func testNextServiceOdometerParsed() throws {
+    @BetterBlueActor func testNextServiceOdometerParsed() throws {
         let data = Data(#"""
         {"responseHeader": {"responseCode": 0, "responseDesc": "Success"},
          "result": {"maintenanceInfo": {
@@ -291,14 +291,14 @@ struct HyundaiCanadaParsingTests {
         #"{"responseHeader": {"responseCode": 0}, "result": {}}"#,
         #"{"responseHeader": {"responseCode": 0}, "result": {"maintenanceInfo": {"currentOdometer": 0}}}"#
     ])
-    @MainActor func testNextServiceOdometerMissing(raw: String) throws {
+    @BetterBlueActor func testNextServiceOdometerMissing(raw: String) throws {
         #expect(try makeClient().parseCanadaNextServiceOdometer(Data(raw.utf8)) == nil)
     }
 
     /// The injected reading must land where both the status parser and the
     /// location gate look: `result.status.odometer` as `{value, unit}`.
     @Test("Injected next-service odometer round-trips through the status parser")
-    @MainActor func testInjectedOdometerRoundTrips() throws {
+    @BetterBlueActor func testInjectedOdometerRoundTrips() throws {
         let client = makeClient()
         let statusData = Data(#"{"responseHeader": {"responseCode": 0}, "result": {"status": {"fuelLevel": 60, "doorLock": true}}}"#.utf8)
         let injected = client.injectOdometer(Distance(length: 45123, units: .kilometers), into: statusData)
@@ -309,7 +309,7 @@ struct HyundaiCanadaParsingTests {
     }
 
     @Test("Injecting a nil odometer leaves the payload untouched")
-    @MainActor func testInjectNilOdometerIsNoop() throws {
+    @BetterBlueActor func testInjectNilOdometerIsNoop() throws {
         let statusData = Data(#"{"responseHeader": {"responseCode": 0}, "result": {"status": {"fuelLevel": 60}}}"#.utf8)
         #expect(makeClient().injectOdometer(nil, into: statusData) == statusData)
     }
@@ -319,7 +319,7 @@ struct HyundaiCanadaParsingTests {
         #"{"responseHeader": {"responseCode": 0}, "result": {}}"#,
         #"{"responseHeader": {"responseCode": 0}, "result": {"status": {}}}"#
     ])
-    @MainActor func testEmptyStatusEnvelopeThrows(raw: String) {
+    @BetterBlueActor func testEmptyStatusEnvelopeThrows(raw: String) {
         let client = makeClient()
         let vehicle = makeVehicle(fuelType: .electric)
         #expect(throws: APIError.self) {
@@ -328,7 +328,7 @@ struct HyundaiCanadaParsingTests {
     }
 
     @Test("Climate status parses numeric airCtrlOn and airCtrl flags")
-    @MainActor func testNumericAirCtrlFlags() throws {
+    @BetterBlueActor func testNumericAirCtrlFlags() throws {
         let client = makeClient()
         let vehicle = makeVehicle(fuelType: .electric)
         let data = Data(#"{"responseHeader": {"responseCode": 0}, "result": {"status": {"airCtrlOn": 1, "doorLock": true}}}"#.utf8)

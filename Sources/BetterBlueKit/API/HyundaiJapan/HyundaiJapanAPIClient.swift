@@ -22,10 +22,10 @@ import FoundationNetworking
 // MARK: - Japan API Client
 
 /// Serves Hyundai Japan.
-@MainActor
+@BetterBlueActor
 public final class HyundaiJapanAPIClient: CCSPPasswordClient, APIClientProtocol {
 
-    public override var apiName: String { "HyundaiJapan" }
+    nonisolated public override var apiName: String { "HyundaiJapan" }
 
     /// How long a car gets to report after being woken, in nanoseconds. The
     /// same wait as Australia's CCS2 cars.

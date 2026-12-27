@@ -9,7 +9,7 @@ import Foundation
 
 // MARK: - Genesis Canada API Client
 
-@MainActor
+@BetterBlueActor
 public final class GenesisCanadaAPIClient: APIClientBase, APIClientProtocol {
 
     // MARK: - Constants
@@ -79,14 +79,14 @@ public final class GenesisCanadaAPIClient: APIClientBase, APIClientProtocol {
     var apiBaseURL: String { "\(baseURL)/tods/api" }
     var apiHost: String { "genesisconnect.ca" }
 
-    public override var apiName: String { "GenesisCanada" }
+    nonisolated public override var apiName: String { "GenesisCanada" }
 
     // MARK: - APIClientProtocol Implementation
 
     // Declared here rather than in `+MFA` so one list covers every
     // optional capability the Canada client implements.
     // Surround view remains unverified for Genesis.
-    public func optionalFeaturesSupported() -> [OptionalAPIFeature] {
+    nonisolated public func optionalFeaturesSupported() -> [OptionalAPIFeature] {
         [.mfa]
     }
 

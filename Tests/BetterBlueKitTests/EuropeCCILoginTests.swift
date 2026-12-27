@@ -120,7 +120,7 @@ struct EuropeCCILoginTests {
 
 // MARK: - Signin
 
-@MainActor
+@BetterBlueActor
 @Suite("Europe CCI Signin")
 struct EuropeCCISigninTests {
 
@@ -194,7 +194,7 @@ struct EuropeCCISigninTests {
 /// hyundai_kia_connect_api's `tests/eu_cci_fingerprint_test.py` (#1352):
 /// bodyless exchanges that answered 200 live on 2026-10-14 with exactly
 /// these timestamps and fingerprints.
-@MainActor
+@BetterBlueActor
 @Suite("Europe CCI Fingerprint")
 struct EuropeCCIFingerprintTests {
 

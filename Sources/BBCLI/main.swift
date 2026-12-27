@@ -758,7 +758,7 @@ func runParseMode() async -> Int32 {
 
         switch parseType {
         case .vehicles:
-            let vehicles = try parseVehicles(client: client, data: data, options: options)
+            let vehicles = try await parseVehicles(client: client, data: data, options: options)
             printSuccess("Parsed \(vehicles.count) vehicle(s)")
             print(encodePrettyJSON(vehicles))
 
@@ -778,7 +778,7 @@ func runParseMode() async -> Int32 {
                 odometer: Distance(length: 0, units: .miles),
                 marketOptions: state?["Vehicle"] == nil ? .generic : .hyundaiEurope(ccs2Supported: true)
             )
-            let status = try parseVehicleStatus(client: client, data: data, vehicle: vehicle)
+            let status = try await parseVehicleStatus(client: client, data: data, vehicle: vehicle)
             printSuccess("Parsed vehicle status")
             print(encodePrettyJSON(status))
 
@@ -792,7 +792,7 @@ func runParseMode() async -> Int32 {
                 generation: 2,
                 odometer: Distance(length: 0, units: .miles)
             )
-            let captures = try parseSurroundView(client: client, data: data, vehicle: vehicle)
+            let captures = try await parseSurroundView(client: client, data: data, vehicle: vehicle)
             printSuccess("Parsed \(captures.count) surround view capture(s)")
             try describeSurroundViewCaptures(captures)
         }
@@ -807,7 +807,7 @@ func runParseMode() async -> Int32 {
     }
 }
 
-@MainActor
+@BetterBlueActor
 func parseVehicles(client: any APIClientProtocol, data: Data, options: ParseOptions) throws -> [Vehicle] {
     if let hyundaiUSA = client as? HyundaiUSAAPIClient {
         return try hyundaiUSA.parseVehiclesResponse(data)
@@ -838,7 +838,7 @@ func parseVehicles(client: any APIClientProtocol, data: Data, options: ParseOpti
     }
 }
 
-@MainActor
+@BetterBlueActor
 func parseVehicleStatus(client: any APIClientProtocol, data: Data, vehicle: Vehicle) throws -> VehicleStatus {
     if let hyundaiUSA = client as? HyundaiUSAAPIClient {
         return try hyundaiUSA.parseVehicleStatusResponse(data, for: vehicle)

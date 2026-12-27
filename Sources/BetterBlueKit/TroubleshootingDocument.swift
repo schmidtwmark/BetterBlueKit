@@ -24,17 +24,52 @@ import Foundation
 /// }
 /// ```
 public enum TroubleshootingDocument {
-    /// The raw markdown content.
-    public static let markdown: String = {
-        guard
-            let url = Bundle.module.url(forResource: "Troubleshooting", withExtension: "md"),
-            let data = try? Data(contentsOf: url),
-            let text = String(data: data, encoding: .utf8)
-        else {
-            return "Troubleshooting content is unavailable in this build."
+    private static let unavailableMessage = "Troubleshooting content is unavailable in this build."
+
+    /// Safe resource lookup that never traps when a SwiftPM `.resources`
+    /// bundle is absent (e.g., embedded `.so` inside an Android APK, static
+    /// Linux executables, or WASI).
+    private static func loadMarkdown() -> String {
+        if let url = locateResourceURL(),
+           let data = try? Data(contentsOf: url),
+           let text = String(data: data, encoding: .utf8) {
+            return text
         }
-        return text
-    }()
+        return unavailableMessage
+    }
+
+    private static func locateResourceURL() -> URL? {
+        #if canImport(Darwin)
+        if let url = Bundle.module.url(forResource: "Troubleshooting", withExtension: "md") {
+            return url
+        }
+        #else
+        let bundleName = "BetterBlueKit_BetterBlueKit.resources"
+        let candidateRoots: [URL] = [
+            Bundle.main.bundleURL,
+            Bundle.main.resourceURL,
+            URL(fileURLWithPath: FileManager.default.currentDirectoryPath),
+        ].compactMap { $0 }
+
+        for root in candidateRoots {
+            let bundleURL = root.appendingPathComponent(bundleName)
+            if FileManager.default.fileExists(atPath: bundleURL.path),
+               let bundle = Bundle(url: bundleURL),
+               let url = bundle.url(forResource: "Troubleshooting", withExtension: "md") {
+                return url
+            }
+        }
+        for bundle in Bundle.allBundles {
+            if let url = bundle.url(forResource: "Troubleshooting", withExtension: "md") {
+                return url
+            }
+        }
+        #endif
+        return nil
+    }
+
+    /// The raw markdown content.
+    public static let markdown: String = loadMarkdown()
 
     /// A parsed section of the document.
     public struct Section: Identifiable, Sendable {
