@@ -3,8 +3,8 @@
 //  BetterBlueKit
 //
 //  Login, device registration, PIN exchange and request plumbing for the CCSP
-//  backends that still use the plain email/password signin: India and
-//  Australia. Europe runs the same platform but signs in through OneApp/CCI
+//  backends that still use the plain email/password signin: India,
+//  Australia and Japan. Europe runs the same platform but signs in through OneApp/CCI
 //  (see `EuropeCCSPClient`).
 //
 
@@ -13,9 +13,9 @@ import Foundation
 import FoundationNetworking
 #endif
 
-/// Base class for the India and Australia clients. Each serves both Hyundai
-/// and Kia: the brands share a backend and differ only in host and
-/// `CCSPAppCredentials`.
+/// Base class for the India, Australia and Japan clients. The India and
+/// Australia ones each serve both Hyundai and Kia: the brands share a backend
+/// and differ only in host and `CCSPAppCredentials`. Japan is Hyundai only.
 @MainActor
 public class CCSPPasswordClient: APIClientBase {
 
@@ -47,7 +47,8 @@ public class CCSPPasswordClient: APIClientBase {
     private var controlTokenExpiration = Date.distantPast
     /// Set once the server refuses the PIN, so a wrong PIN is never sent
     /// repeatedly and can't lock the account. The app builds a new client
-    /// when the user edits their PIN.
+    /// when the user edits their PIN. It also builds one for each background
+    /// refresh, so Japan, whose refreshes send the PIN, keeps its own record.
     private var pinRejected = false
     /// The PIN exchange in progress. Overlapping commands wait for it, so
     /// together they use one of the account's few PIN attempts.

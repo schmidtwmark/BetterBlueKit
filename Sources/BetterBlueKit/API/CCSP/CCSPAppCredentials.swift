@@ -3,9 +3,10 @@
 //  BetterBlueKit
 //
 //  App credentials for the CCSP backends that still use the plain
-//  email/password signin (India and Australia). These identify the official
+//  email/password signin (India, Australia and Japan). These identify the official
 //  app, not a user: they are the same for everyone and are published in
-//  hyundai_kia_connect_api (KiaUvoApiIN / KiaUvoApiAU).
+//  hyundai_kia_connect_api (KiaUvoApiIN / KiaUvoApiAU). Japan's are the ones
+//  in the MIT-licensed `hyundai_jp` Home Assistant integration.
 //
 
 struct CCSPAppCredentials {
@@ -21,6 +22,8 @@ struct CCSPAppCredentials {
 
     static func app(for brand: Brand, in region: Region) -> CCSPAppCredentials {
         switch (region, brand) {
+        // Hyundai only: Kia runs no connected service in Japan.
+        case (.japan, _): hyundaiJapan
         case (.australia, .kia): kiaAustralia
         case (.australia, _): hyundaiAustralia
         case (_, .kia): kiaIndia
@@ -42,6 +45,14 @@ struct CCSPAppCredentials {
         appId: "00000000-69cd-4660-b75d-277ae15379dd",
         stampKey: "pdfn/jCrrEcxH6Jnak/1O/DaD+HjVh0P6z/BHWNoUKQtT0aLcYwer8BxQOoiHXSyMtBV",
         pushType: "APNS"
+    )
+
+    private static let hyundaiJapan = CCSPAppCredentials(
+        serviceId: "e084c0e4-fcfe-47e3-99c9-36eb93593737",
+        serviceSecret: "1Yqexvx7MlbKw6aAobMEl2jAQoA0mQXrWQ5IjHOO7O4YDtdG",
+        appId: "8be122e0-b0d9-40b5-a46e-67b25194ba88",
+        stampKey: "yGeH2vkxepxXpBulEUnI04QXO3CM9oT4E20p+AB8lqHuRZmVEfdQlJmzBX5z5pk=",
+        pushType: "GCM"
     )
 
     private static let hyundaiAustralia = CCSPAppCredentials(

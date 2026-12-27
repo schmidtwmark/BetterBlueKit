@@ -21,6 +21,7 @@ final class StubServer: URLProtocol, @unchecked Sendable {
     struct Sent {
         let line: String
         let host: String?
+        let query: String?
         let headers: Headers
         let body: String
     }
@@ -59,7 +60,7 @@ final class StubServer: URLProtocol, @unchecked Sendable {
     override func startLoading() {
         let path = request.url!.path
         Self.requests.append(Sent(
-            line: "\(request.httpMethod!) \(path)", host: request.url?.host,
+            line: "\(request.httpMethod!) \(path)", host: request.url?.host, query: request.url?.query,
             headers: Headers(request.allHTTPHeaderFields ?? [:]), body: readBody()
         ))
         var answer = (404, "{}")
