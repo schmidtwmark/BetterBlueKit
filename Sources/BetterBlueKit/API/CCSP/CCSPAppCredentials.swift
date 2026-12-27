@@ -3,10 +3,11 @@
 //  BetterBlueKit
 //
 //  App credentials for the CCSP backends that still use the plain
-//  email/password signin (India, Australia, New Zealand and Japan). These identify the official
-//  app, not a user: they are the same for everyone and are published in
-//  hyundai_kia_connect_api (KiaUvoApiIN / KiaUvoApiAU). Japan's are the ones
-//  in the MIT-licensed `hyundai_jp` Home Assistant integration.
+//  email/password signin (India, Australia, New Zealand, Japan and China).
+//  These identify the official app, not a user: they are the same for
+//  everyone and are published in hyundai_kia_connect_api (KiaUvoApiIN /
+//  KiaUvoApiAU / KiaUvoApiCN). Japan's are from the MIT-licensed `hyundai_jp`
+//  Home Assistant integration.
 //
 
 struct CCSPAppCredentials {
@@ -28,6 +29,8 @@ struct CCSPAppCredentials {
         case (.australia, .genesis): genesisAustralia
         case (.australia, _): hyundaiAustralia
         case (.newZealand, _): kiaNewZealand
+        case (.china, .kia): kiaChina
+        case (.china, _): hyundaiChina
         case (_, .kia): kiaIndia
         default: hyundaiIndia
         }
@@ -87,5 +90,23 @@ struct CCSPAppCredentials {
         appId: "97745337-cac6-4a5b-afc3-e65ace81c994",
         stampKey: "SGGCDRvrzmRa2WTNFQPUaC1OsnAhQgPgcQETEfbY8abEjR/ICXK0p+Rayw5tHCGyiUA=",
         pushType: "GCM"
+    )
+
+    // China has no client secret and sends no `Stamp`, so both fields are
+    // empty and `HyundaiChinaAPIClient` never reads them.
+    private static let hyundaiChina = CCSPAppCredentials(
+        serviceId: "72b3d019-5bc7-443d-a437-08f307cf06e2",
+        serviceSecret: "",
+        appId: "b09e4d17-c30c-40f1-a1ec-8ac11d6665cf",
+        stampKey: "",
+        pushType: "APNS"
+    )
+
+    private static let kiaChina = CCSPAppCredentials(
+        serviceId: "9d5df92a-06ae-435f-b459-8304f2efcc67",
+        serviceSecret: "",
+        appId: "5519a969-295f-4c5a-a27e-9d9fab2bd50c",
+        stampKey: "",
+        pushType: "APNS"
     )
 }

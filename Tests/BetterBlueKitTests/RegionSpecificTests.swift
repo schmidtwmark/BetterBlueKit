@@ -421,6 +421,8 @@ struct RegionSpecificTests {
         #expect(requiresPin(brand: .hyundai, region: .australia))
         #expect(requiresPin(brand: .kia, region: .australia))
         #expect(requiresPin(brand: .hyundai, region: .japan))
+        #expect(requiresPin(brand: .hyundai, region: .china))
+        #expect(requiresPin(brand: .kia, region: .china))
         #expect(requiresPin(brand: .genesis, region: .canada))
         #expect(requiresPin(brand: .genesis, region: .usa))
 
@@ -431,15 +433,13 @@ struct RegionSpecificTests {
         // Unsupported combinations still answer (false) — the
         // helper is a UI gate, not a regional-support check.
         #expect(!requiresPin(brand: .kia, region: .canada))
-        #expect(!requiresPin(brand: .kia, region: .china))
+        #expect(!requiresPin(brand: .genesis, region: .china))
     }
 
     @Test("API client creation for unsupported regions throws")
     @MainActor func testAPIClientCreationForUnsupportedRegions() {
         let unsupportedConfigs: [(Region, Brand)] = [
             (.canada, .kia),
-            (.china, .hyundai),
-            (.china, .kia),
             (.europe, .genesis),
             (.china, .genesis),
             (.india, .genesis),

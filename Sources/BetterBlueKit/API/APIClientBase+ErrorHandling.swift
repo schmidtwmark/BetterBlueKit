@@ -45,7 +45,7 @@ extension APIClientBase {
     /// Translate a CCSP `retCode: "F"` error envelope into a typed `APIError`.
     ///
     /// A no-op for any response that isn't a CCSP envelope (no `retCode`/
-    /// `resCode`), so the US/Canada/China clients are unaffected. The codes
+    /// `resCode`), so the US/Canada clients are unaffected. The codes
     /// and their meanings track Home Assistant's `hyundai_kia_connect_api`
     /// `_check_response_for_errors`, which is the reference implementation for
     /// the European Hyundai/Kia API.
@@ -82,9 +82,9 @@ extension APIClientBase {
                 "The request timed out. Please try again.", apiName: apiName
             )
         case "5031": // Remote control temporarily unavailable
-            throw APIError.serverError(
+            throw APIError.logError(
                 "Remote control is temporarily unavailable. Please try again later.",
-                apiName: apiName
+                code: 502, apiName: apiName, errorType: .serverError, userInfo: ["resCode": resCode]
             )
         case "5091": // Exceeds number of requests
             throw APIError.serverError(

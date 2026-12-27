@@ -21,9 +21,11 @@ final class StubServer: URLProtocol, @unchecked Sendable {
     struct Sent {
         let line: String
         let host: String?
+        /// Still percent-encoded.
         let query: String?
         let headers: Headers
         let body: String
+        let timeout: TimeInterval
     }
 
     /// Request headers, looked up without regard to case. Foundation on Linux
@@ -43,11 +45,15 @@ final class StubServer: URLProtocol, @unchecked Sendable {
 
     nonisolated(unsafe) static var routes: [String: [(Int, String)]] = [:]
     nonisolated(unsafe) static var requests: [Sent] = []
+    /// Routes whose answer claims to come from another URL, as it does after
+    /// a followed redirect.
+    nonisolated(unsafe) static var answeredFrom: [String: URL] = [:]
     static var paths: [String] { requests.map(\.line) }
 
     static func reset(_ routes: [String: [(Int, String)]]) {
         self.routes = routes
         requests = []
+        answeredFrom = [:]
     }
 
     static func json(_ index: Int) -> NSDictionary? {
@@ -60,15 +66,17 @@ final class StubServer: URLProtocol, @unchecked Sendable {
     override func startLoading() {
         let path = request.url!.path
         Self.requests.append(Sent(
-            line: "\(request.httpMethod!) \(path)", host: request.url?.host, query: request.url?.query,
-            headers: Headers(request.allHTTPHeaderFields ?? [:]), body: readBody()
+            line: "\(request.httpMethod!) \(path)", host: request.url?.host,
+            query: request.url?.query,
+            headers: Headers(request.allHTTPHeaderFields ?? [:]), body: readBody(),
+            timeout: request.timeoutInterval
         ))
         var answer = (404, "{}")
         if let route = Self.routes.keys.first(where: { path.hasSuffix($0) }), !Self.routes[route]!.isEmpty {
             answer = Self.routes[route]!.removeFirst()
         }
         let response = HTTPURLResponse(
-            url: request.url!, statusCode: answer.0, httpVersion: "HTTP/1.1",
+            url: Self.answeredFrom.first { path.hasSuffix($0.key) }?.value ?? request.url!, statusCode: answer.0, httpVersion: "HTTP/1.1",
             headerFields: ["Content-Type": "application/json"]
         )!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)

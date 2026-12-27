@@ -34,16 +34,18 @@ If none of the below fixes your issue, [open a GitHub issue](https://github.com/
 | Hyundai — India | ✅ beta (petrol/diesel cars; CCS2 cars not supported) |
 | Hyundai — Australia | ✅ beta (not yet tested on a real car) |
 | Hyundai — Japan | ✅ beta (not yet tested on a real car) |
+| Hyundai — China | ✅ beta (petrol/diesel/electric cars on the older protocol; CCS2 cars and SMS/WeChat sign-in not supported; not yet tested on a real car) |
 | Kia — USA | ✅ |
 | Kia — Canada | ❌ |
 | Kia — Europe | ✅ |
 | Kia — India | ✅ beta (petrol/diesel cars; CCS2 cars not supported; not yet tested on a real car) |
 | Kia — Australia | ✅ beta (not yet tested on a real car) |
 | Kia — New Zealand | ✅ beta (not yet tested on a real car) |
+| Kia — China | ✅ beta (older-protocol cars only; CCS2 cars and SMS/WeChat sign-in not supported; not yet tested on a real car) |
 | Genesis — USA | ✅ beta |
 | Genesis — Canada | ✅ beta |
 | Genesis — Australia | ✅ beta (not yet tested on a real car) |
 | Genesis — Europe | ❌ |
-| China | ❌ |
+| Genesis — China | ❌ |
 
 Unsupported regions are open for contributions on [BetterBlueKit](https://github.com/schmidtwmark/BetterBlueKit).
