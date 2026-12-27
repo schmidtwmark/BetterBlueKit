@@ -292,6 +292,64 @@ struct APIClientRedactionTests {
         #expect(!result.contains("-122.4194"))
     }
 
+    /// EU CCS2 status reports position as `Location.GeoCoord.Latitude` /
+    /// `Longitude`. The coordinate rule matched only lowercase bare keys,
+    /// and the pair rule needs the two numbers side by side, so these
+    /// went verbatim into persisted logs and the "Redacted" debug export.
+    @Test("redact EU CCS2 capitalised GeoCoord keys (pretty-printed)")
+    func testRedactEuropeCCS2GeoCoordPretty() throws {
+        // Shape of the Hyundai EU CCS2 status fixture, as the debug
+        // export pretty-prints it (space before the colon).
+        let input = """
+        "Location" : {
+          "Offset" : 2,
+          "GeoCoord" : {
+            "Latitude" : 50.803116000000002,
+            "Longitude" : 10.117241000000001,
+            "Type" : 0,
+            "Altitude" : 0
+          },
+          "Heading" : 275.10000610351562
+        }
+        """
+
+        let result = try #require(SensitiveDataRedactor.redact(input))
+
+        #expect(!result.contains("50.803116"))
+        #expect(!result.contains("10.117241"))
+        #expect(result.contains("\"Latitude\":\"[REDACTED]\""))
+        #expect(result.contains("\"Longitude\":\"[REDACTED]\""))
+        // Heading and altitude are not a position on their own — keep them.
+        #expect(result.contains("\"Heading\" : 275.10000610351562"))
+        #expect(result.contains("\"Altitude\" : 0"))
+    }
+
+    @Test("redact EU CCS2 capitalised GeoCoord keys (compact)")
+    func testRedactEuropeCCS2GeoCoordCompact() throws {
+        // Shape of the Kia EU CCS2 status fixture as it comes off the wire.
+        let input = #"{"Location":{"Date":"20260521054000.000","GeoCoord":{"Latitude":59.92936,"Longitude":10.46419}}}"#
+
+        let result = try #require(SensitiveDataRedactor.redact(input))
+
+        #expect(!result.contains("59.92936"))
+        #expect(!result.contains("10.46419"))
+        #expect(result.contains("\"Date\":\"20260521054000.000\""))
+    }
+
+    @Test("Case-insensitive coordinate keys don't redact words that merely contain them")
+    func testCapitalisedCoordinateRuleStaysNarrow() throws {
+        let input = #"{"Flat":1.5,"Gallon":12.5,"Longevity":3.25,"Lateral":0.5,"Lat":51.5,"LON":-0.12}"#
+
+        let result = try #require(SensitiveDataRedactor.redact(input))
+
+        #expect(result.contains("\"Flat\":1.5"))
+        #expect(result.contains("\"Gallon\":12.5"))
+        #expect(result.contains("\"Longevity\":3.25"))
+        #expect(result.contains("\"Lateral\":0.5"))
+        #expect(!result.contains("51.5"))
+        #expect(!result.contains("-0.12"))
+    }
+
     @Test("redact VIN numbers")
     func testRedactVINNumbers() {
         let input = """
