@@ -150,11 +150,20 @@ extension StubServerSuites {
             #expect(StubServer.paths == ["POST /api/v1/user/oauth2/token"])
         }
 
-        @Test func `Sign-in step 5 asks for a new password`() async throws {
-            StubServer.reset(["/oauth2/authorize": [(200, "{}")], "/signin": [(200, #"{"step":5,"upgrade":false}"#)]])
+        /// Brazil's server can send the step with a 400 (hyundai_kia_connect_api#1259).
+        @Test(arguments: [200, 400], [(4, "updated terms"), (5, "change your password"), (9, "blocked this account")])
+        func `A sign-in step isn't taken for a wrong password`(status: Int, step: (Int, String)) async {
+            let answer = #"{"step":\#(step.0),"upgrade":false}"#
+            StubServer.reset(["/oauth2/authorize": [(200, "{}")], "/signin": [(status, answer)]])
             let error = await #expect(throws: APIError.self) { _ = try await client().login() }
             #expect(error?.errorType == .general)
-            #expect(error?.message.contains("change your password") == true)
+            #expect(error?.message.contains(step.1) == true)
+        }
+
+        @Test func `An outage during sign-in isn't taken for a wrong password`() async {
+            StubServer.reset(["/oauth2/authorize": [(200, "{}")], "/signin": [(503, "")]])
+            let error = await #expect(throws: APIError.self) { _ = try await client().login() }
+            #expect(error?.code == 503)
         }
 
         @Test func `Refused sign-in is invalid credentials`() async throws {

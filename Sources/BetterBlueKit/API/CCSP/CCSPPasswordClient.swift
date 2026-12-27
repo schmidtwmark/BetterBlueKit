@@ -114,8 +114,10 @@ public class CCSPPasswordClient: APIClientBase {
         signIn.httpBody = try JSONSerialization.data(withJSONObject: ["email": username, "password": password])
 
         do {
-            let (data, _) = try await performLoggedRequest(signIn, requestType: .login, session: session)
-            return try parseAuthorizationCode(data)
+            let (data, response) = try await performLoggedRequest(
+                signIn, requestType: .login, session: session, validateStatus: false
+            )
+            return try parseAuthorizationCode(data, response)
         } catch let error as APIError where Self.isRejection(error) {
             throw APIError.invalidCredentials(apiName: apiName)
         }
@@ -159,7 +161,7 @@ public class CCSPPasswordClient: APIClientBase {
 
     // MARK: - Login responses
 
-    func parseAuthorizationCode(_ data: Data) throws -> String {
+    func parseAuthorizationCode(_ data: Data, _ response: HTTPURLResponse) throws -> String {
         let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
         if let redirect = json?["redirectUrl"] as? String,
            let code = URLComponents(string: redirect)?.queryItems?.first(where: { $0.name == "code" })?.value,
@@ -168,10 +170,13 @@ public class CCSPPasswordClient: APIClientBase {
         }
         // `{"step": 5, "upgrade": false}` instead of a redirect means the
         // account has something to finish first (hyundai_kia_connect_api#1271).
-        // The password was accepted, so don't report it as wrong.
+        // The password was accepted, so don't report it as wrong. Brazil can
+        // send it with a 400 (hyundai_kia_connect_api#1259), so this comes
+        // before the status check.
         if let step: Int = extractNumber(from: json?["step"]) {
             throw APIError.logError(signInStepMessage(step), apiName: apiName)
         }
+        try validateHTTPResponse(response, data: data, responseBody: String(data: data, encoding: .utf8))
         throw APIError.invalidCredentials(apiName: apiName)
     }
 
