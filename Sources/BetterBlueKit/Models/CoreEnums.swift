@@ -38,6 +38,7 @@ public enum Brand: String, Codable, CaseIterable, Sendable {
         case .canada: return "https://mybluelink.ca"
         case .europe: return "https://prd.eu-ccapi.hyundai.com:8080"
         case .australia: return "https://au-apigw.ccs.hyundai.com.au:8080"
+        case .newZealand: return ""
         case .china: return "https://prd.cn-ccapi.hyundai.com"
         case .india: return "https://prd.in-ccapi.hyundai.connected-car.io:8080"
         }
@@ -48,7 +49,7 @@ public enum Brand: String, Codable, CaseIterable, Sendable {
         case .usa: return "https://api.owners.kia.com"
         case .canada: return "https://kiaconnect.ca"
         case .europe: return "https://prd.eu-ccapi.kia.com:8080"
-        case .australia: return "https://au-apigw.ccs.kia.com.au:8082"
+        case .australia, .newZealand: return "https://au-apigw.ccs.kia.com.au:8082"
         case .china: return "https://prd.cn-ccapi.kia.com"
         case .india: return "https://prd.in-ccapi.kia.connected-car.io:8080"
         }
@@ -81,10 +82,10 @@ public enum FuelType: String, CaseIterable, Codable, Sendable {
 
 public enum Region: String, CaseIterable, Codable, Sendable {
     case usa = "US", canada = "CA", europe = "EU"
-    case australia = "AU", china = "CN", india = "IN"
+    case australia = "AU", china = "CN", india = "IN", newZealand = "NZ"
 
-    /// Genesis is configured for Canada (its own host) and the USA (the
-    /// Hyundai USA host — the two brands share one US backend).
+    /// Genesis is configured for Canada and Australia (their own hosts) and the
+    /// USA (the Hyundai USA host — the two brands share one US backend).
     public func apiBaseURL(for brand: Brand) -> String {
         switch brand {
         case .hyundai:
@@ -95,6 +96,7 @@ public enum Region: String, CaseIterable, Codable, Sendable {
             switch self {
             case .canada: return "https://genesisconnect.ca"
             case .usa: return Brand.hyundaiBaseUrl(region: .usa)
+            case .australia: return "https://au-apigw-genesis.ccs.hyundai.com.au:8081"
             default: return ""
             }
         case .fake:
@@ -110,6 +112,7 @@ public enum Region: String, CaseIterable, Codable, Sendable {
         case .australia: "Australia"
         case .china: "China"
         case .india: "India"
+        case .newZealand: "New Zealand"
         }
     }
 }

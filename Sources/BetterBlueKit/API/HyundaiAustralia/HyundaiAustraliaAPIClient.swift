@@ -2,8 +2,11 @@
 //  HyundaiAustraliaAPIClient.swift
 //  BetterBlueKit
 //
-//  Hyundai Australia (Bluelink) and Kia Australia (Kia Connect) API Client
+//  API Client for Hyundai Australia (Bluelink), Kia Australia and Kia New
+//  Zealand (Kia Connect), and Genesis Australia (Genesis Connected Services)
 //  Based on KiaUvoApiAU in https://github.com/Hyundai-Kia-Connect/hyundai_kia_connect_api
+//
+//  New Zealand runs the same API as Australia.
 //
 //  Australia signs in like India (`CCSPPasswordClient`) but takes Europe's
 //  commands, and its CCS2 cars send Europe's status payload. It differs in
@@ -16,11 +19,19 @@ import Foundation
 
 // MARK: - Australia API Client
 
-/// Serves Hyundai Australia and Kia Australia, switching on `configuration.brand`.
+/// Serves Hyundai Australia, Kia Australia, Genesis Australia and Kia New
+/// Zealand, switching on `configuration.region` and `configuration.brand`.
 @MainActor
 public final class HyundaiAustraliaAPIClient: CCSPPasswordClient, APIClientProtocol {
 
-    public override var apiName: String { brand == .kia ? "KiaAustralia" : "HyundaiAustralia" }
+    public override var apiName: String {
+        switch (region, brand) {
+        case (.newZealand, _): "KiaNewZealand"
+        case (_, .kia): "KiaAustralia"
+        case (_, .genesis): "GenesisAustralia"
+        default: "HyundaiAustralia"
+        }
+    }
 
     /// How long a CCS2 car gets to report after being woken, in nanoseconds.
     /// 25s matches upstream's `_force_refresh_vehicle_state_ccs2`.

@@ -2,7 +2,7 @@
 //  HyundaiAustraliaAPIClient+Commands.swift
 //  BetterBlueKit
 //
-//  Command endpoints and payloads for Hyundai and Kia Australia.
+//  Command endpoints and payloads for the Australia and New Zealand client.
 //
 
 import Foundation

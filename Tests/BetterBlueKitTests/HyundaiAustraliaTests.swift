@@ -2,7 +2,7 @@
 //  HyundaiAustraliaTests.swift
 //  BetterBlueKit
 //
-//  Hyundai and Kia Australia. Login is shared with India and covered in
+//  Hyundai, Kia and Genesis Australia and Kia New Zealand. Login is shared with India and covered in
 //  HyundaiIndiaTests. The Ioniq 5 status is the anonymized fixture from
 //  hyundai_kia_connect_api (`au_hyundai_ioniq_5_2023_with_soc.json`), trimmed.
 //  There is no public capture of an Australian CCS2 car, so that payload is
@@ -12,6 +12,12 @@
 import Foundation
 import Testing
 @testable import BetterBlueKit
+
+#if canImport(CryptoKit)
+import CryptoKit
+#else
+import Crypto
+#endif
 
 private enum Sample {
     static let ioniq5 = """
@@ -40,15 +46,17 @@ private enum Sample {
 
 extension StubServerSuites {
 
-    @Suite("Hyundai and Kia Australia")
+    @Suite("Australia and New Zealand")
     @MainActor
     struct HyundaiAustraliaTests {
 
-        private func client(brand: Brand = .hyundai) -> HyundaiAustraliaAPIClient {
+        private func client(
+            brand: Brand = .hyundai, region: Region = .australia, refreshToken: String? = nil
+        ) -> HyundaiAustraliaAPIClient {
             let client = HyundaiAustraliaAPIClient(
                 configuration: APIClientConfiguration(
-                    region: .australia, brand: brand, username: "owner@example.com", password: "hunter2",
-                    pin: "1234", accountId: UUID(), deviceId: "DEVICE-1"
+                    region: region, brand: brand, username: "owner@example.com", password: "hunter2",
+                    refreshToken: refreshToken, pin: "1234", accountId: UUID(), deviceId: "DEVICE-1"
                 ),
                 urlSession: StubServer.session()
             )
@@ -74,27 +82,99 @@ extension StubServerSuites {
             return options
         }()
 
+        private func sha256(_ data: Data) -> String {
+            SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        }
+
         // MARK: Wiring
 
-        @Test(arguments: [(Brand.hyundai, "HyundaiAustralia"), (.kia, "KiaAustralia")])
-        func `Factory builds the Australia client as a beta region`(brand: Brand, name: String) throws {
-            let built = try createBetterBlueKitAPIClient(configuration: client(brand: brand).configuration)
+        @Test(arguments: [
+            (Region.australia, Brand.hyundai, "HyundaiAustralia"), (.australia, .kia, "KiaAustralia"),
+            (.australia, .genesis, "GenesisAustralia"), (.newZealand, .kia, "KiaNewZealand")
+        ])
+        func `Factory builds the client as a beta region`(region: Region, brand: Brand, name: String) throws {
+            let built = try createBetterBlueKitAPIClient(
+                configuration: client(brand: brand, region: region).configuration
+            )
             #expect((built as? HyundaiAustraliaAPIClient)?.apiName == name)
-            #expect(supportedRegions(for: brand).contains(.australia))
-            #expect(betaRegions(for: brand).contains(.australia))
+            #expect(supportedRegions(for: brand).contains(region))
+            #expect(betaRegions(for: brand).contains(region))
+            #expect(requiresPin(brand: brand, region: region))
+        }
+
+        @Test(arguments: [Brand.hyundai, .genesis])
+        func `Only Kia is served in New Zealand`(brand: Brand) {
+            let configuration = client(brand: brand, region: .newZealand).configuration
+            let error = #expect(throws: APIError.self) {
+                _ = try createBetterBlueKitAPIClient(configuration: configuration)
+            }
+            #expect(error?.errorType == .regionNotSupported)
+            #expect(!supportedRegions(for: brand).contains(.newZealand))
+            #expect(!betaRegions(for: brand).contains(.newZealand))
+            #expect(!requiresPin(brand: brand, region: .newZealand))
         }
 
         @Test(arguments: [
-            (Brand.hyundai, "au-apigw.ccs.hyundai.com.au", "855c72df-dfd7-4230-ab03-67cbf902bb1c"),
-            (.kia, "au-apigw.ccs.kia.com.au", "8acb778a-b918-4a8d-8624-73a0beb64289")
+            (
+                Region.australia, Brand.hyundai, "https://au-apigw.ccs.hyundai.com.au:8080",
+                "855c72df-dfd7-4230-ab03-67cbf902bb1c", "f9ccfdac-a48d-4c57-bd32-9116963c24ed",
+                "b3293c1d0eefd2a54fd306ed20f6e6142326e2065255df3aa5e65bf52e915db5",
+                "acba30c90ce822f2dfe0354f90fee118a41e59f584236f32f6d304d33b585e4b"
+            ),
+            (
+                .australia, .kia, "https://au-apigw.ccs.kia.com.au:8082",
+                "8acb778a-b918-4a8d-8624-73a0beb64289", "4ad4dcde-be23-48a8-bc1c-91b94f5c06f8",
+                "7db96cf673953d9bdcf8fe989bd3d69b7709a1ce65e567312078c5bcda371dd6",
+                "d89065e32c6d76f65afe8acafe43ec51f8b4b8e8e8d0628d73d977fec4cf1346"
+            ),
+            (
+                .australia, .genesis, "https://au-apigw-genesis.ccs.hyundai.com.au:8081",
+                "c56c78de-b2c2-4831-b776-7bb6830eea97", "e4bfae6c-ba94-4226-b545-72a08d85944f",
+                "620f5e89d89da7bd137a0d3f66ed2b0138e3c22a617d2f6e427bbf507ec607dd",
+                "b54e2ef39e5aadbd40db4c7b368d9dc1c022db37cac50811e44276a915c7e6c0"
+            ),
+            (
+                .newZealand, .kia, "https://au-apigw.ccs.kia.com.au:8082",
+                "4ab606a7-cea4-48a0-a216-ed9c14a4a38c", "97745337-cac6-4a5b-afc3-e65ace81c994",
+                "f76acfe5245a05fb7108cf7f194781dc8963749f4fb773e3850c0097159009e9",
+                "8b07da46db9f3d2a680019075416eccde57f47778f10d4b98c24a2a9032a38b8"
+            )
         ])
-        func `Each brand uses its own host and app`(brand: Brand, host: String, serviceId: String) async throws {
-            StubServer.reset(["/vehicles": [(200, #"{"retCode":"S","resMsg":{"vehicles":[]}}"#)]])
-            _ = try await client(brand: brand).fetchVehicles(authToken: token)
-            let sent = try #require(StubServer.requests.first)
-            #expect(sent.host == host)
-            #expect(sent.headers["ccsp-service-id"] == serviceId)
-            #expect(sent.headers["Stamp"] != nil)
+        func `Each region and brand uses its own host and app`(
+            region: Region, brand: Brand, baseURL: String, serviceId: String, appId: String,
+            basicDigest: String, padDigest: String
+        ) async throws {
+            StubServer.reset([
+                "/notifications/register": [(200, #"{"retCode":"S","resMsg":{"deviceId":"DEVICE-2"}}"#)],
+                "/vehicles": [(200, #"{"retCode":"S","resMsg":{"vehicles":[]}}"#)],
+                "/oauth2/token": [(200, #"{"access_token":"access-2","expires_in":3600}"#)]
+            ])
+            let client = client(brand: brand, region: region, refreshToken: "refresh-1")
+            _ = try await client.registerDevice()
+            _ = try await client.fetchVehicles(authToken: token)
+            _ = try await client.login()
+
+            #expect(region.apiBaseURL(for: brand) == baseURL)
+            #expect(StubServer.requests.map(\.host) == Array(repeating: URL(string: baseURL)?.host, count: 3))
+
+            let key = CCSPAppCredentials.app(for: brand, in: region).stampKey
+            let pad = try #require(Data(base64Encoded: key))
+            // The pad and the secret are opaque, so only a digest catches one pair carrying another's.
+            #expect(sha256(pad) == padDigest)
+            // Registration and the vehicle list. The token request, last, sends client credentials instead of the ids.
+            for request in StubServer.requests.dropLast() {
+                #expect(request.headers["ccsp-service-id"] == serviceId)
+                #expect(request.headers["ccsp-application-id"] == appId)
+                let stamp = try #require(request.headers["Stamp"].flatMap { Data(base64Encoded: $0) })
+                let message = String(decoding: zip(pad, stamp).map { $0 ^ $1 }, as: UTF8.self)
+                #expect(message.hasPrefix("\(appId):"))
+            }
+
+            let authorization = try #require(StubServer.requests.last?.headers["Authorization"])
+            #expect(authorization.hasPrefix("Basic "))
+            #expect(sha256(Data(authorization.dropFirst("Basic ".count).utf8)) == basicDigest)
+            let basic = try #require(Data(base64Encoded: String(authorization.dropFirst("Basic ".count))))
+            #expect(String(decoding: basic, as: UTF8.self).hasPrefix("\(serviceId):"))
         }
 
         // MARK: Status
@@ -217,13 +297,14 @@ extension StubServerSuites {
             #expect(seats["psgSeatClimateState"] == 0)
         }
 
-        @Test func `Petrol CCS2 cars fall back to the engine endpoint`() async throws {
+        @Test(arguments: [Brand.hyundai, .genesis])
+        func `Petrol CCS2 cars fall back to the engine endpoint`(brand: Brand) async throws {
             StubServer.reset([
                 "/user/pin": [(200, Sample.controlToken)],
                 "/control/temperature": [(400, Sample.unsupported), (400, Sample.unsupported)],
                 "/control/engine": [(200, Sample.accepted), (200, Sample.accepted)]
             ])
-            let client = client()
+            let client = client(brand: brand)
             try await client.sendCommand(
                 for: car(.gas, ccs2: true), command: .startClimate(climate), authToken: token
             )

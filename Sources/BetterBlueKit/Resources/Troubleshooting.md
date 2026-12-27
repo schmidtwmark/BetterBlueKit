@@ -38,8 +38,10 @@ If none of the below fixes your issue, [open a GitHub issue](https://github.com/
 | Kia — Europe | ✅ |
 | Kia — India | ✅ beta (petrol/diesel cars; CCS2 cars not supported; not yet tested on a real car) |
 | Kia — Australia | ✅ beta (not yet tested on a real car) |
+| Kia — New Zealand | ✅ beta (not yet tested on a real car) |
 | Genesis — USA | ✅ beta |
 | Genesis — Canada | ✅ beta |
+| Genesis — Australia | ✅ beta (not yet tested on a real car) |
 | Genesis — Europe | ❌ |
 | China | ❌ |
 

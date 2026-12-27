@@ -155,9 +155,7 @@ struct CoreEnumsTests {
 
     @Test("Region is Codable")
     func testRegionCodable() throws {
-        let regions: [Region] = [.usa, .canada, .europe, .australia, .china, .india]
-
-        for region in regions {
+        for region in Region.allCases {
             let encoded = try JSONEncoder().encode(region)
             let decoded = try JSONDecoder().decode(Region.self, from: encoded)
             #expect(decoded == region)

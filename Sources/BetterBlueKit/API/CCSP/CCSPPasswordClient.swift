@@ -13,8 +13,8 @@ import Foundation
 import FoundationNetworking
 #endif
 
-/// Base class for the India and Australia clients. Each serves both Hyundai
-/// and Kia: the brands share a backend and differ only in host and
+/// Base class for the India and Australia clients. Each serves more than one
+/// brand: they share a backend and differ only in host and
 /// `CCSPAppCredentials`.
 @MainActor
 public class CCSPPasswordClient: APIClientBase {

@@ -440,7 +440,6 @@ struct RegionSpecificTests {
             (.china, .hyundai),
             (.china, .kia),
             (.europe, .genesis),
-            (.australia, .genesis),
             (.china, .genesis),
             (.india, .genesis)
         ]

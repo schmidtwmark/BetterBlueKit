@@ -2,8 +2,8 @@
 //  HyundaiAustraliaAPIClient+Parsing.swift
 //  BetterBlueKit
 //
-//  Response parsing for Hyundai and Kia Australia, on top of the shared
-//  European parsers.
+//  Response parsing for the Australia and New Zealand client, on top of the
+//  shared European parsers.
 //
 
 import Foundation
@@ -69,6 +69,7 @@ extension HyundaiAustraliaAPIClient {
         let nested = try JSONSerialization.data(withJSONObject: ["resMsg": ["vehicleStatusInfo": info]])
 
         var status = try euParseVehicleStatusResponse(nested, nil, for: vehicle)
+        // The reference uses Sydney time for New Zealand cars too; unconfirmed there.
         status.syncDate = BluelinkDateParser.parse(
             message["time"] as? String, timeZone: TimeZone(identifier: "Australia/Sydney")
         )

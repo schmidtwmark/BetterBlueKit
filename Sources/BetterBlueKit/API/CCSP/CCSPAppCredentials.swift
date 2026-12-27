@@ -3,7 +3,7 @@
 //  BetterBlueKit
 //
 //  App credentials for the CCSP backends that still use the plain
-//  email/password signin (India and Australia). These identify the official
+//  email/password signin (India, Australia and New Zealand). These identify the official
 //  app, not a user: they are the same for everyone and are published in
 //  hyundai_kia_connect_api (KiaUvoApiIN / KiaUvoApiAU).
 //
@@ -22,7 +22,9 @@ struct CCSPAppCredentials {
     static func app(for brand: Brand, in region: Region) -> CCSPAppCredentials {
         switch (region, brand) {
         case (.australia, .kia): kiaAustralia
+        case (.australia, .genesis): genesisAustralia
         case (.australia, _): hyundaiAustralia
+        case (.newZealand, _): kiaNewZealand
         case (_, .kia): kiaIndia
         default: hyundaiIndia
         }
@@ -57,6 +59,22 @@ struct CCSPAppCredentials {
         serviceSecret: "7ScMMm6fEYXdiEPCxaPaQmgeYdlUrfwoh4AfXGOzYIS2Cu9T",
         appId: "4ad4dcde-be23-48a8-bc1c-91b94f5c06f8",
         stampKey: "SGGCDRvrzmRa2WTNFQPUaNfSFdtPklZ48xUuVckigYasxmeOQqVgCAC++YNrI1vVabI=",
+        pushType: "GCM"
+    )
+
+    private static let genesisAustralia = CCSPAppCredentials(
+        serviceId: "c56c78de-b2c2-4831-b776-7bb6830eea97",
+        serviceSecret: "xs5j2V7FbQyS2w0hTFADamDTHCpMy1QJHX0VD6HIORn8KPR4",
+        appId: "e4bfae6c-ba94-4226-b545-72a08d85944f",
+        stampKey: "Z31R4ngT9T1snjynGKRcSFMadGU7uBn4U7oJ4r0DyDLPvsSzf+g/m3zTq2chbyI=",
+        pushType: "GCM"
+    )
+
+    private static let kiaNewZealand = CCSPAppCredentials(
+        serviceId: "4ab606a7-cea4-48a0-a216-ed9c14a4a38c",
+        serviceSecret: "0haFqXTkKktNKfzkxhZ0aku31i74g0yQFm5od2mz4LdI5mLY",
+        appId: "97745337-cac6-4a5b-afc3-e65ace81c994",
+        stampKey: "SGGCDRvrzmRa2WTNFQPUaC1OsnAhQgPgcQETEfbY8abEjR/ICXK0p+Rayw5tHCGyiUA=",
         pushType: "GCM"
     )
 }
