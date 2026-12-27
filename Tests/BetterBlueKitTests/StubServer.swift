@@ -21,8 +21,23 @@ final class StubServer: URLProtocol, @unchecked Sendable {
     struct Sent {
         let line: String
         let host: String?
-        let headers: [String: String]
+        let headers: Headers
         let body: String
+    }
+
+    /// Request headers, looked up without regard to case. Foundation on Linux
+    /// stores each name capitalised (`ccsp-service-id` arrives as
+    /// `Ccsp-Service-Id`), so an exact-case lookup only works on Apple platforms.
+    struct Headers {
+        private let fields: [String: String]
+
+        init(_ fields: [String: String]) {
+            self.fields = Dictionary(
+                fields.map { ($0.key.lowercased(), $0.value) }, uniquingKeysWith: { first, _ in first }
+            )
+        }
+
+        subscript(name: String) -> String? { fields[name.lowercased()] }
     }
 
     nonisolated(unsafe) static var routes: [String: [(Int, String)]] = [:]
@@ -44,7 +59,8 @@ final class StubServer: URLProtocol, @unchecked Sendable {
     override func startLoading() {
         let path = request.url!.path
         Self.requests.append(Sent(
-            line: "\(request.httpMethod!) \(path)", host: request.url?.host, headers: request.allHTTPHeaderFields ?? [:], body: readBody()
+            line: "\(request.httpMethod!) \(path)", host: request.url?.host,
+            headers: Headers(request.allHTTPHeaderFields ?? [:]), body: readBody()
         ))
         var answer = (404, "{}")
         if let route = Self.routes.keys.first(where: { path.hasSuffix($0) }), !Self.routes[route]!.isEmpty {
