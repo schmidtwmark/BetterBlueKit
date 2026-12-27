@@ -27,7 +27,7 @@ extension HyundaiCanadaAPIClient {
             )
             return try parseCanadaNextServiceOdometer(data)
         } catch {
-            BBLogger.debug(.api, "HyundaiCanada: next-service odometer fetch failed: \(error)")
+            BBLogger.debug(.api, "\(apiName): next-service odometer fetch failed: \(error)")
             return nil
         }
     }

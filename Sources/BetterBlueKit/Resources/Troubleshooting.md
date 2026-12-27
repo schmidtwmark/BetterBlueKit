@@ -6,7 +6,7 @@ If none of the below fixes your issue, [open a GitHub issue](https://github.com/
 
 - Verify the credentials work in the official MyHyundai or Kia app.
 - Make sure the region matches where your vehicle is registered.
-- Hyundai commands need your 4-digit BlueLink PIN.
+- Hyundai commands need your 4-digit BlueLink PIN. Kia commands in Canada and Europe need your Kia Connect PIN.
 - Kia may prompt for an MFA code — tap the red error banner to retry.
 - An active BlueLink or Kia Connect subscription is required.
 
@@ -33,7 +33,7 @@ If none of the below fixes your issue, [open a GitHub issue](https://github.com/
 | Hyundai — Europe | ✅ |
 | Hyundai — Australia | ❌ |
 | Kia — USA | ✅ |
-| Kia — Canada | ❌ |
+| Kia — Canada | ✅ beta (not yet tested on a real car) |
 | Kia — Europe | ✅ |
 | Kia — Australia | ❌ |
 | Genesis — USA | ✅ beta |

@@ -75,9 +75,13 @@ private func createKiaClient(configuration: APIClientConfiguration) throws -> an
     switch configuration.region {
     case .usa:
         return KiaUSAAPIClient(configuration: configuration)
+    case .canada:
+        // Kia Canada shares Hyundai Canada's API; the client switches its
+        // host and headers on `configuration.brand`.
+        return HyundaiCanadaAPIClient(configuration: configuration)
     case .europe:
         return KiaEuropeAPIClient(configuration: configuration)
-    case .canada, .australia, .china, .india:
+    case .australia, .china, .india:
         throw APIError.regionNotSupported(
             "\(Brand.kia.displayName) is not yet supported in \(configuration.region.rawValue)"
         )
@@ -92,7 +96,7 @@ public func supportedRegions(for brand: Brand) -> [Region] {
     case .hyundai:
         return [.usa, .canada, .europe]
     case .kia:
-        return [.usa, .europe]
+        return [.usa, .canada, .europe]
     case .genesis:
         return [.usa, .canada]
     case .fake:
@@ -105,7 +109,7 @@ public func betaRegions(for brand: Brand) -> [Region] {
     case .hyundai:
         return [.canada, .europe]
     case .kia:
-        return [.europe]
+        return [.canada, .europe]
     case .genesis:
         return [.usa, .canada]
     default: return []
@@ -118,7 +122,7 @@ public func betaRegions(for brand: Brand) -> [Region] {
 ///
 /// Today the gating is hardcoded:
 ///   - Hyundai USA / Canada / EU
-///   - Kia EU
+///   - Kia Canada / EU
 ///   - Genesis USA / Canada
 ///
 /// Kia USA and Fake authenticate without a PIN.
@@ -127,6 +131,7 @@ public func requiresPin(brand: Brand, region: Region) -> Bool {
     case (.hyundai, .usa),
          (.hyundai, .canada),
          (.hyundai, .europe),
+         (.kia, .canada),
          (.kia, .europe),
          (.genesis, .usa),
          (.genesis, .canada):

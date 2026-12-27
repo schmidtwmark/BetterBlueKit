@@ -55,7 +55,7 @@ extension HyundaiCanadaAPIClient {
     /// `sendotp` / `genmfatkn` calls, then throws `requiresMFA` so the
     /// existing iOS MFA UI can pick up the challenge.
     func beginMFAFlow() async throws {
-        BBLogger.info(.mfa, "HyundaiCanada: OTP required (errorCode 7110), starting MFA flow")
+        BBLogger.info(.mfa, "\(apiName): OTP required (errorCode 7110), starting MFA flow")
 
         let (data, _, _) = try await performJSONRequest(
             url: "\(apiBaseURL)/mfa/selverifmeth",

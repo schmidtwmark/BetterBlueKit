@@ -1,0 +1,378 @@
+//
+//  KiaCanadaTests.swift
+//  BetterBlueKit
+//
+//  Kia Canada rides on HyundaiCanadaAPIClient (same `tods` API). These cover
+//  what differs from Hyundai — factory wiring, host, header profile,
+//  `vrfypin`, the `fndmcr` and `evc/setsoc` overrides — guard the requests
+//  Hyundai already sends, and parse Kia payloads: a 2024 Sportage PHEV from
+//  kia_uvo#881, as committed to hyundai_kia_connect_api's fixtures (MIT;
+//  vehicle id, VIN, and modelCode already replaced there), trimmed to the
+//  fields the parser reads.
+//
+
+import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+import Testing
+@testable import BetterBlueKit
+
+// MARK: - Sample JSON
+
+enum KiaCanadaSampleJSON {
+
+    /// `vhcllst` — tests/fixtures/vehicle_lists/ca_kia.json, trimmed.
+    static let vehicles = """
+    {
+      "responseHeader": { "responseCode": 0, "responseDesc": "Success" },
+      "result": {
+        "vehicles": [
+          {
+            "vehicleId": "VEHICLE-1",
+            "nickName": "Sportage",
+            "modelName": "Sportage",
+            "modelYear": "2024",
+            "fuelKindCode": "P",
+            "genType": "G1",
+            "vin": "TESTVIN0000000001"
+          }
+        ]
+      }
+    }
+    """
+
+    /// `lstvhclsts` — tests/fixtures/updates/responses/ca_kia_lstvhclsts_881.json, trimmed.
+    static let status = """
+    {
+      "responseHeader": { "responseCode": 0, "responseDesc": "Success" },
+      "result": {
+        "status": {
+          "lastStatusDate": "20240520130744",
+          "airCtrlOn": false,
+          "engine": false,
+          "doorLock": true,
+          "trunkOpen": false,
+          "airTemp": { "value": "00H", "unit": 0 },
+          "defrost": false,
+          "evStatus": {
+            "batteryCharge": false,
+            "batteryStatus": 51,
+            "batteryPlugin": 2,
+            "drvDistance": [
+              {
+                "rangeByFuel": {
+                  "gasModeRange": { "value": 421.0, "unit": 1 },
+                  "evModeRange": { "value": 20.0, "unit": 1 },
+                  "totalAvailableRange": { "value": 441.0, "unit": 1 }
+                },
+                "type": 2
+              }
+            ]
+          },
+          "hoodOpen": false,
+          "battery": { "batSoc": 93 },
+          "fuelLevel": 83,
+          "washerFluidStatus": false
+        }
+      }
+    }
+    """
+
+    /// `nxtsvc` — tests/fixtures/updates/responses/ca_kia_nxtsvc_881.json, trimmed.
+    static let nextService = """
+    {
+      "responseHeader": { "responseCode": 0, "responseDesc": "Success" },
+      "result": {
+        "maintenanceInfo": { "currentOdometer": 244.6, "currentOdometerUnit": 1 }
+      }
+    }
+    """
+}
+
+// MARK: - Tests
+
+@Suite("Kia Canada", .serialized)
+struct KiaCanadaTests {
+
+    /// Records every request and answers by the last path component.
+    private final class StubProtocol: URLProtocol, @unchecked Sendable {
+        nonisolated(unsafe) static var requests: [URLRequest] = []
+        nonisolated(unsafe) static var bodies: [Data] = []
+
+        override class func canInit(with _: URLRequest) -> Bool { true }
+        override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+        override func startLoading() {
+            Self.requests.append(request)
+            Self.bodies.append(Self.body(of: request))
+            let success = #"{"responseHeader":{"responseCode":0},"result":"#
+            let body = switch request.url?.lastPathComponent {
+            case "login": success + #"{"token":{"accessToken":"token","expireIn":3600}}}"#
+            case "vrfypin": success + #"{"pAuth":"pauth"}}"#
+            case "vhcllst": KiaCanadaSampleJSON.vehicles
+            case "lstvhclsts": KiaCanadaSampleJSON.status
+            case "nxtsvc": KiaCanadaSampleJSON.nextService
+            case "fndmcr": success + #"{"coord":{"lat":45.5,"lon":-73.6}}}"#
+            default: success + "{}}"
+            }
+            let response = HTTPURLResponse(
+                url: request.url!, statusCode: 200, httpVersion: "HTTP/1.1",
+                headerFields: ["Content-Type": "application/json"]
+            )!
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: Data(body.utf8))
+            client?.urlProtocolDidFinishLoading(self)
+        }
+
+        override func stopLoading() {}
+
+        /// URLSession may hand a protocol the body as a stream.
+        private static func body(of request: URLRequest) -> Data {
+            if let body = request.httpBody { return body }
+            guard let stream = request.httpBodyStream else { return Data() }
+            stream.open()
+            defer { stream.close() }
+            var data = Data()
+            var buffer = [UInt8](repeating: 0, count: 1024)
+            while stream.hasBytesAvailable {
+                let count = stream.read(&buffer, maxLength: buffer.count)
+                if count <= 0 { break }
+                data.append(buffer, count: count)
+            }
+            return data
+        }
+    }
+
+    private static let token = AuthToken(
+        accessToken: "token", refreshToken: "", expiresAt: Date().addingTimeInterval(3600)
+    )
+
+    private static let vehicle = Vehicle(
+        vin: "TESTVIN0000000001", regId: "VEHICLE-1", model: "Sportage", accountId: UUID(),
+        fuelType: .electric, generation: 3, odometer: Distance(length: 0, units: .kilometers)
+    )
+
+    private static func configuration(brand: Brand) -> APIClientConfiguration {
+        APIClientConfiguration(
+            region: .canada, brand: brand, username: "test@example.com", password: "password123",
+            pin: "1234", accountId: UUID(), deviceId: "device"
+        )
+    }
+
+    @MainActor
+    private func makeClient(brand: Brand) -> HyundaiCanadaAPIClient {
+        StubProtocol.requests = []
+        StubProtocol.bodies = []
+        let session = URLSessionConfiguration.ephemeral
+        session.protocolClasses = [StubProtocol.self]
+        return HyundaiCanadaAPIClient(
+            configuration: Self.configuration(brand: brand),
+            urlSession: URLSession(configuration: session)
+        )
+    }
+
+    private func request(to endpoint: String) throws -> URLRequest {
+        try #require(StubProtocol.requests.first { $0.url?.path.hasSuffix(endpoint) == true })
+    }
+
+    // MARK: Wiring
+
+    @Test("Factory builds the shared Canada client for Kia")
+    @MainActor func factory() throws {
+        let client = try createBetterBlueKitAPIClient(configuration: Self.configuration(brand: .kia))
+        #expect(client is HyundaiCanadaAPIClient)
+    }
+
+    @Test("Kia Canada is a supported beta region that needs a PIN")
+    func regionQueries() {
+        #expect(supportedRegions(for: .kia).contains(.canada))
+        #expect(betaRegions(for: .kia).contains(.canada))
+        #expect(requiresPin(brand: .kia, region: .canada))
+    }
+
+    @Test("Kia advertises MFA only; Hyundai keeps surround view")
+    @MainActor func optionalFeatures() {
+        #expect(makeClient(brand: .kia).optionalFeaturesSupported() == [.mfa])
+        #expect(
+            makeClient(brand: .hyundai).optionalFeaturesSupported()
+                == [.mfa, .surroundView, .surroundViewCapture]
+        )
+    }
+
+    // MARK: Headers
+
+    @Test("Kia logs in on kiaconnect.ca with the web-portal headers")
+    @MainActor func kiaLogin() async throws {
+        _ = try await makeClient(brand: .kia).login()
+
+        let login = try request(to: "v2/login")
+        #expect(login.url?.absoluteString == "https://kiaconnect.ca/tods/api/v2/login")
+        #expect(login.value(forHTTPHeaderField: "from") == "CWP")
+        #expect(login.value(forHTTPHeaderField: "Origin") == "https://kiaconnect.ca")
+        #expect(login.value(forHTTPHeaderField: "Referer") == "https://kiaconnect.ca/login")
+        #expect(login.value(forHTTPHeaderField: "client_id") == "HATAHSPACA0232141ED9722C67715A0B")
+        #expect(login.value(forHTTPHeaderField: "client_secret") == "CLISCR01AHSPA")
+        #expect(login.value(forHTTPHeaderField: "deviceid") == "device")
+        #expect(login.value(forHTTPHeaderField: "User-Agent")?.hasPrefix("Mozilla/5.0 (Linux; Android 10; K)") == true)
+
+        let body = try JSONSerialization.jsonObject(with: StubProtocol.bodies[0]) as? [String: String]
+        #expect(body == ["loginId": "test@example.com", "password": "password123"])
+    }
+
+    @Test("Hyundai login is unchanged")
+    @MainActor func hyundaiLogin() async throws {
+        let client = makeClient(brand: .hyundai)
+        _ = try await client.login()
+
+        let login = try request(to: "v2/login")
+        #expect(login.url?.absoluteString == "https://mybluelink.ca/tods/api/v2/login")
+        #expect(login.value(forHTTPHeaderField: "from") == "SPA")
+        #expect(login.value(forHTTPHeaderField: "User-Agent") == "okhttp/4.12.0")
+        #expect(login.value(forHTTPHeaderField: "Origin") == nil)
+        #expect(login.value(forHTTPHeaderField: "Referer") == nil)
+
+        let body = try JSONSerialization.jsonObject(with: StubProtocol.bodies[0]) as? [String: String]
+        #expect(body == ["loginId": "test@example.com", "password": "password123"])
+    }
+
+    @Test("Hyundai's default header set is exactly what it was")
+    @MainActor func hyundaiHeaderSet() {
+        let client = makeClient(brand: .hyundai)
+        #expect(client.headers() == [
+            "User-Agent": "okhttp/4.12.0",
+            "Accept-Encoding": "gzip, deflate",
+            "Content-Type": "application/json;charset=UTF-8",
+            "from": "SPA",
+            "offset": client.timezoneOffsetHeader,
+            "language": "0",
+            "client_id": "HATAHSPACA0232141ED9722C67715A0B",
+            "client_secret": "CLISCR01AHSPA",
+            "deviceid": "device"
+        ])
+    }
+
+    @Test("Kia's default header set matches the reference's portal profile")
+    @MainActor func kiaHeaderSet() {
+        let client = makeClient(brand: .kia)
+        #expect(client.headers() == [
+            "client_id": "HATAHSPACA0232141ED9722C67715A0B",
+            "client_secret": "CLISCR01AHSPA",
+            "deviceid": "device",
+            "from": "CWP",
+            "language": "0",
+            "offset": client.timezoneOffsetHeader,
+            "User-Agent": HyundaiCanadaAPIClient.kiaUserAgent,
+            "Content-Type": "application/json;charset=UTF-8",
+            "Accept": "application/json, text/plain, */*",
+            "Accept-Language": "en-CA,en-US;q=0.8,en;q=0.5,fr;q=0.3",
+            "Origin": "https://kiaconnect.ca",
+            "Referer": "https://kiaconnect.ca/login",
+            "Sec-Fetch-Dest": "empty",
+            "Sec-Fetch-Mode": "cors",
+            "Sec-Fetch-Site": "same-origin",
+            "Pragma": "no-cache",
+            "Cache-Control": "no-cache"
+        ])
+    }
+
+    @Test("vrfypin omits Vehicleid for Kia only", arguments: [(Brand.kia, String?.none), (.hyundai, "VEHICLE-1")])
+    @MainActor func verifyPin(brand: Brand, vehicleId: String?) async throws {
+        try await makeClient(brand: brand).sendCommand(for: Self.vehicle, command: .lock, authToken: Self.token)
+
+        let pin = try request(to: "vrfypin")
+        #expect(pin.value(forHTTPHeaderField: "Accesstoken") == "token")
+        #expect(pin.value(forHTTPHeaderField: "Vehicleid") == vehicleId)
+        #expect(try request(to: "drlck").value(forHTTPHeaderField: "Vehicleid") == "VEHICLE-1")
+    }
+
+    @Test("Kia's ordinary commands stay on the portal channel")
+    @MainActor func kiaCommandHeaders() async throws {
+        try await makeClient(brand: .kia).sendCommand(for: Self.vehicle, command: .lock, authToken: Self.token)
+
+        let lock = try request(to: "drlck")
+        #expect(lock.value(forHTTPHeaderField: "from") == "CWP")
+        #expect(lock.value(forHTTPHeaderField: "Referer") == "https://kiaconnect.ca/login")
+        #expect(lock.value(forHTTPHeaderField: "priority") == nil)
+    }
+
+    @Test("A captcha challenge isn't reported as a wrong password for Kia", arguments: [
+        (Brand.kia, APIError.ErrorType.general), (.hyundai, .invalidCredentials)
+    ])
+    @MainActor func captchaChallenge(brand: Brand, errorType: APIError.ErrorType) {
+        // The whole body, as captured in kia_uvo#2025.
+        let body = Data(#"{"error":{"errorCode":"7549"},"responseHeader":{"responseCode":1,"responseDesc":"Failure"}}"#.utf8)
+        let error = #expect(throws: APIError.self) {
+            try makeClient(brand: brand).parseCanadaLoginResponse(body)
+        }
+        #expect(error?.errorType == errorType)
+    }
+
+    @Test("Kia location uses the SPA channel and the remote referer")
+    @MainActor func kiaLocationHeaders() async throws {
+        let client = makeClient(brand: .kia)
+        _ = try await client.fetchVehicleStatus(for: Self.vehicle, authToken: Self.token, cached: true)
+
+        let location = try request(to: "fndmcr")
+        #expect(location.url?.host == "kiaconnect.ca")
+        #expect(location.value(forHTTPHeaderField: "from") == "SPA")
+        #expect(location.value(forHTTPHeaderField: "Referer") == "https://kiaconnect.ca/remote/")
+        #expect(location.value(forHTTPHeaderField: "Pauth") == "pauth")
+        // The override stays on `fndmcr`.
+        #expect(try request(to: "lstvhclsts").value(forHTTPHeaderField: "from") == "CWP")
+    }
+
+    @Test("Kia charge limits use the SPA channel, remote referer, and priority")
+    @MainActor func kiaChargeLimitHeaders() async throws {
+        let client = makeClient(brand: .kia)
+        try await client.sendCommand(
+            for: Self.vehicle, command: .setTargetSOC(acLevel: 80, dcLevel: 90), authToken: Self.token
+        )
+
+        let limits = try request(to: "evc/setsoc")
+        #expect(limits.value(forHTTPHeaderField: "from") == "SPA")
+        #expect(limits.value(forHTTPHeaderField: "Referer") == "https://kiaconnect.ca/remote/")
+        #expect(limits.value(forHTTPHeaderField: "priority") == "u=1, i")
+        #expect(limits.value(forHTTPHeaderField: "offset") == client.timezoneOffsetHeader)
+        #expect(limits.value(forHTTPHeaderField: "Pauth") == "pauth")
+    }
+
+    @Test("Hyundai charge limits are unchanged")
+    @MainActor func hyundaiChargeLimitHeaders() async throws {
+        try await makeClient(brand: .hyundai).sendCommand(
+            for: Self.vehicle, command: .setTargetSOC(acLevel: 80, dcLevel: 90), authToken: Self.token
+        )
+
+        let limits = try request(to: "evc/setsoc")
+        #expect(limits.value(forHTTPHeaderField: "from") == "SPA")
+        #expect(limits.value(forHTTPHeaderField: "Referer") == nil)
+        #expect(limits.value(forHTTPHeaderField: "priority") == nil)
+    }
+
+    // MARK: Parsing
+
+    @Test("Parses a Kia vehicle list")
+    @MainActor func vehicleList() async throws {
+        let vehicles = try await makeClient(brand: .kia).fetchVehicles(authToken: Self.token)
+
+        let vehicle = try #require(vehicles.first)
+        #expect(vehicle.vin == "TESTVIN0000000001")
+        #expect(vehicle.regId == "VEHICLE-1")
+        #expect(vehicle.model == "Sportage")
+        #expect(vehicle.modelYear == 2024)
+        #expect(vehicle.fuelType == .phev)
+    }
+
+    @Test("Parses a Kia cached status with the next-service odometer")
+    @MainActor func cachedStatus() async throws {
+        let client = makeClient(brand: .kia)
+        let vehicle = try #require(try await client.fetchVehicles(authToken: Self.token).first)
+        let status = try await client.fetchVehicleStatus(for: vehicle, authToken: Self.token, cached: true)
+
+        #expect(status.lockStatus == .locked)
+        #expect(status.evStatus?.evRange.percentage == 51)
+        #expect(status.gasRange?.percentage == 83)
+        #expect(status.odometer == Distance(length: 244.6, units: .kilometers))
+        #expect(status.location.latitude == 45.5)
+    }
+}
