@@ -764,6 +764,10 @@ func runParseMode() async -> Int32 {
 
         case .vehicleStatus:
             let fuelType = options.fuelType ?? .gas
+            // The vehicle list would say whether the car speaks CCS2. Here only
+            // the shape of the response can.
+            let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+            let state = (json?["resMsg"] as? [String: Any])?["state"] as? [String: Any]
             let vehicle = Vehicle(
                 vin: options.vin,
                 regId: "parse-mode",
@@ -771,7 +775,8 @@ func runParseMode() async -> Int32 {
                 accountId: UUID(),
                 fuelType: fuelType,
                 generation: 2,
-                odometer: Distance(length: 0, units: .miles)
+                odometer: Distance(length: 0, units: .miles),
+                marketOptions: state?["Vehicle"] == nil ? .generic : .hyundaiEurope(ccs2Supported: true)
             )
             let status = try parseVehicleStatus(client: client, data: data, vehicle: vehicle)
             printSuccess("Parsed vehicle status")
