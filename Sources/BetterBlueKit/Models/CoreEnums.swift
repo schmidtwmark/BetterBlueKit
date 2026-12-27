@@ -40,6 +40,7 @@ public enum Brand: String, Codable, CaseIterable, Sendable {
         case .australia: return "https://au-apigw.ccs.hyundai.com.au:8080"
         case .china: return "https://prd.cn-ccapi.hyundai.com"
         case .india: return "https://prd.in-ccapi.hyundai.connected-car.io:8080"
+        case .brazil: return "https://br-ccapi.hyundai.com.br"
         }
     }
 
@@ -51,6 +52,7 @@ public enum Brand: String, Codable, CaseIterable, Sendable {
         case .australia: return "https://au-apigw.ccs.kia.com.au:8082"
         case .china: return "https://prd.cn-ccapi.kia.com"
         case .india: return "https://prd.in-ccapi.kia.connected-car.io:8080"
+        case .brazil: return "" // No Kia service is known there.
         }
     }
 }
@@ -81,7 +83,7 @@ public enum FuelType: String, CaseIterable, Codable, Sendable {
 
 public enum Region: String, CaseIterable, Codable, Sendable {
     case usa = "US", canada = "CA", europe = "EU"
-    case australia = "AU", china = "CN", india = "IN"
+    case australia = "AU", china = "CN", india = "IN", brazil = "BR"
 
     /// Genesis is configured for Canada (its own host) and the USA (the
     /// Hyundai USA host — the two brands share one US backend).
@@ -110,6 +112,7 @@ public enum Region: String, CaseIterable, Codable, Sendable {
         case .australia: "Australia"
         case .china: "China"
         case .india: "India"
+        case .brazil: "Brazil"
         }
     }
 }

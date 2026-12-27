@@ -3,8 +3,8 @@
 //  BetterBlueKit
 //
 //  Login, device registration, PIN exchange and request plumbing for the CCSP
-//  backends that still use the plain email/password signin: India and
-//  Australia. Europe runs the same platform but signs in through OneApp/CCI
+//  backends that still use the plain email/password signin: India, Australia
+//  and Brazil. Europe runs the same platform but signs in through OneApp/CCI
 //  (see `EuropeCCSPClient`).
 //
 
@@ -13,9 +13,9 @@ import Foundation
 import FoundationNetworking
 #endif
 
-/// Base class for the India and Australia clients. Each serves both Hyundai
-/// and Kia: the brands share a backend and differ only in host and
-/// `CCSPAppCredentials`.
+/// Base class for the India, Australia and Brazil clients. India's and
+/// Australia's serve both Hyundai and Kia: the brands share a backend and
+/// differ only in host and `CCSPAppCredentials`.
 @MainActor
 public class CCSPPasswordClient: APIClientBase {
 
@@ -32,6 +32,21 @@ public class CCSPPasswordClient: APIClientBase {
     /// Path and query of the PIN exchange. The empty `token` query is what
     /// the India and Australia apps send.
     var pinPath: String { "/api/v1/user/pin?token=" }
+
+    /// The `Stamp` header of device registration and token requests.
+    var stampHeaders: [String: String] {
+        ["Stamp": Self.ccspStamp(appId: credentials.appId, key: credentials.stampKey)]
+    }
+
+    /// Headers of device registration besides the service and application ids
+    /// and the user agent.
+    var registrationHeaders: [String: String] { stampHeaders }
+
+    /// Headers of the sign-in request.
+    var signInHeaders: [String: String] { ["Content-Type": "application/json"] }
+
+    /// Fields every token request carries besides the grant's own.
+    var tokenFields: [(String, String)] { [] }
 
     /// Headers of the PIN exchange. India and Australia send the account's
     /// headers; a region whose app names the car there overrides this.
@@ -60,12 +75,11 @@ public class CCSPPasswordClient: APIClientBase {
         let (_, json, _) = try await performJSONRequest(
             url: "\(baseURL)/api/v1/spa/notifications/register",
             method: .POST,
-            headers: [
+            headers: registrationHeaders.merging([
                 "ccsp-service-id": credentials.serviceId,
                 "ccsp-application-id": credentials.appId,
-                "Stamp": Self.ccspStamp(appId: credentials.appId, key: credentials.stampKey),
                 "User-Agent": userAgent
-            ],
+            ]) { _, own in own },
             body: [
                 "pushRegId": Self.randomPushRegId(),
                 "pushType": credentials.pushType,
@@ -141,7 +155,9 @@ public class CCSPPasswordClient: APIClientBase {
         }
 
         var signIn = try makeRequest("/api/v1/user/signin", method: .POST)
-        signIn.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        for (name, value) in signInHeaders {
+            signIn.setValue(value, forHTTPHeaderField: name)
+        }
         signIn.httpBody = try JSONSerialization.data(withJSONObject: signInBody)
 
         do {
@@ -158,9 +174,11 @@ public class CCSPPasswordClient: APIClientBase {
         let basic = Data("\(credentials.serviceId):\(credentials.serviceSecret)".utf8).base64EncodedString()
         var request = try makeRequest("/api/v1/user/oauth2/token", method: .POST)
         request.setValue("Basic \(basic)", forHTTPHeaderField: "Authorization")
-        request.setValue(Self.ccspStamp(appId: credentials.appId, key: credentials.stampKey), forHTTPHeaderField: "Stamp")
+        for (name, value) in stampHeaders {
+            request.setValue(value, forHTTPHeaderField: name)
+        }
         request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
-        request.httpBody = Data(Self.formEncode(fields).utf8)
+        request.httpBody = Data(Self.formEncode(fields + tokenFields).utf8)
 
         let (data, _) = try await performLoggedRequest(request, requestType: .login)
         let token = try parseAuthToken(data)

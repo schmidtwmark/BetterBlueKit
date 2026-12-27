@@ -130,7 +130,7 @@ Task {
   - Climate status
   - Lock status
   - Charging status
-- Multiple regions supported (US, Canada, Europe, Australia, China, India)
+- Multiple regions supported (US, Canada, Europe, Australia, China, India, Brazil)
 - Fake API client for testing and development
 
 ## Important Notes

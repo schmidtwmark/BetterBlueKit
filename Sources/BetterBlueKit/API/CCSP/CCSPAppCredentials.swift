@@ -3,9 +3,10 @@
 //  BetterBlueKit
 //
 //  App credentials for the CCSP backends that still use the plain
-//  email/password signin (India and Australia). These identify the official
-//  app, not a user: they are the same for everyone and are published in
-//  hyundai_kia_connect_api (KiaUvoApiIN / KiaUvoApiAU).
+//  email/password signin (India, Australia and Brazil). These identify the
+//  official app, not a user: they are the same for everyone and are published
+//  in hyundai_kia_connect_api (KiaUvoApiIN / KiaUvoApiAU /
+//  HyundaiBlueLinkApiBR).
 //
 
 struct CCSPAppCredentials {
@@ -14,13 +15,14 @@ struct CCSPAppCredentials {
     let serviceSecret: String
     /// `ccsp-application-id` header and stamp message prefix.
     let appId: String
-    /// Base64 XOR pad for the `Stamp` header.
+    /// Base64 XOR pad for the `Stamp` header; empty where none is sent.
     let stampKey: String
     /// `pushType` sent during device registration.
     let pushType: String
 
     static func app(for brand: Brand, in region: Region) -> CCSPAppCredentials {
         switch (region, brand) {
+        case (.brazil, _): hyundaiBrazil
         case (.australia, .kia): kiaAustralia
         case (.australia, _): hyundaiAustralia
         case (_, .kia): kiaIndia
@@ -58,5 +60,13 @@ struct CCSPAppCredentials {
         appId: "4ad4dcde-be23-48a8-bc1c-91b94f5c06f8",
         stampKey: "SGGCDRvrzmRa2WTNFQPUaNfSFdtPklZ48xUuVckigYasxmeOQqVgCAC++YNrI1vVabI=",
         pushType: "GCM"
+    )
+
+    private static let hyundaiBrazil = CCSPAppCredentials(
+        serviceId: "03f7df9b-7626-4853-b7bd-ad1e8d722bd5",
+        serviceSecret: "yQz2bc6Cn8OovVOR7RDWwxTqVwWG3yKBYFDg0HsOXsyxyPlH",
+        appId: "513a491a-0d7c-4d6a-ac03-a2df127d73b0",
+        stampKey: "",
+        pushType: "APNS"
     )
 }
