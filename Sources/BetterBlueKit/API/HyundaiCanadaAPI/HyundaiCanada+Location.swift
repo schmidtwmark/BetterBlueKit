@@ -18,6 +18,16 @@ import Foundation
 
 extension HyundaiCanadaAPIClient {
 
+    /// The PIN `vrfypin` last refused, per account. Status refreshes look up
+    /// the location without being asked to, so they must not keep sending a
+    /// wrong PIN: enough tries lock it (error 7316). Commands always send it,
+    /// and one that passes clears the entry. Static because the self-hosted
+    /// server makes a new client for every call.
+    ///
+    /// shortcut: memory only, so each new process sends a wrong PIN once
+    /// more; have the host store it if that ever locks one.
+    static var refusedPins: [UUID: String] = [:]
+
     func fetchLocationData(vehicle: Vehicle, authToken: AuthToken, pAuth: String) async throws -> Data {
         let (data, _, _) = try await performJSONRequest(
             url: "\(apiBaseURL)/fndmcr",

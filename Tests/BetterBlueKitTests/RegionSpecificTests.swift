@@ -239,7 +239,10 @@ struct RegionSpecificTests {
             "doorOpen": ["frontLeft": 0, "frontRight": 0, "backLeft": 0, "backRight": 0],
             "trunkOpen": false,
             "hoodOpen": true,
-            "tirePressureLamp": ["all": 0, "frontLeft": 1, "frontRight": 0, "rearLeft": 0, "rearRight": 0],
+            "tirePressureLamp": [
+                "tirePressureLampAll": 0, "tirePressureLampFL": 1, "tirePressureLampFR": 0,
+                "tirePressureLampRL": 0, "tirePressureLampRR": 0
+            ],
             "battery": ["batSoc": 75],
             "airTemp": ["value": "22", "unit": 0],
             "defrost": false,
@@ -280,6 +283,7 @@ struct RegionSpecificTests {
         #expect(statusResult.transmissionCondition == false)
         #expect(statusResult.sleepMode == true)
         #expect(statusResult.washerFluidLow == true)
+        #expect(statusResult.tirePressureWarning?.warningDescription == "FL")
     }
 
     @MainActor @Test("Canada location response parsing reads fndmcr coordinates")

@@ -99,6 +99,8 @@ struct KiaCanadaTests {
     private final class StubProtocol: URLProtocol, @unchecked Sendable {
         nonisolated(unsafe) static var requests: [URLRequest] = []
         nonisolated(unsafe) static var bodies: [Data] = []
+        /// Bodies to answer with instead of the usual ones, by the same key.
+        nonisolated(unsafe) static var replies: [String: String] = [:]
 
         override class func canInit(with _: URLRequest) -> Bool { true }
         override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -116,12 +118,13 @@ struct KiaCanadaTests {
             case "fndmcr": success + #"{"coord":{"lat":45.5,"lon":-73.6}}}"#
             default: success + "{}}"
             }
+            let reply = Self.replies[request.url!.lastPathComponent] ?? body
             let response = HTTPURLResponse(
                 url: request.url!, statusCode: 200, httpVersion: "HTTP/1.1",
                 headerFields: ["Content-Type": "application/json"]
             )!
             client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-            client?.urlProtocol(self, didLoad: Data(body.utf8))
+            client?.urlProtocol(self, didLoad: Data(reply.utf8))
             client?.urlProtocolDidFinishLoading(self)
         }
 
@@ -153,27 +156,37 @@ struct KiaCanadaTests {
         fuelType: .electric, generation: 3, odometer: Distance(length: 0, units: .kilometers)
     )
 
-    private static func configuration(brand: Brand) -> APIClientConfiguration {
+    private static func configuration(
+        brand: Brand, pin: String = "1234", accountId: UUID = UUID()
+    ) -> APIClientConfiguration {
         APIClientConfiguration(
             region: .canada, brand: brand, username: "test@example.com", password: "password123",
-            pin: "1234", accountId: UUID(), deviceId: "device"
+            pin: pin, accountId: accountId, deviceId: "device"
         )
     }
 
     @MainActor
-    private func makeClient(brand: Brand) -> HyundaiCanadaAPIClient {
+    private func makeClient(
+        brand: Brand, pin: String = "1234", accountId: UUID = UUID(), replies: [String: String] = [:]
+    ) -> HyundaiCanadaAPIClient {
         StubProtocol.requests = []
         StubProtocol.bodies = []
+        StubProtocol.replies = replies
         let session = URLSessionConfiguration.ephemeral
         session.protocolClasses = [StubProtocol.self]
         return HyundaiCanadaAPIClient(
-            configuration: Self.configuration(brand: brand),
+            configuration: Self.configuration(brand: brand, pin: pin, accountId: accountId),
             urlSession: URLSession(configuration: session)
         )
     }
 
     private func request(to endpoint: String) throws -> URLRequest {
         try #require(StubProtocol.requests.first { $0.url?.path.hasSuffix(endpoint) == true })
+    }
+
+    /// An error with a code and no description, as captured in kia_uvo#2025.
+    private static func failure(_ errorCode: String) -> String {
+        #"{"error":{"errorCode":"\#(errorCode)"},"responseHeader":{"responseCode":1,"responseDesc":"Failure"}}"#
     }
 
     // MARK: Wiring
@@ -300,26 +313,84 @@ struct KiaCanadaTests {
         (Brand.kia, APIError.ErrorType.general), (.hyundai, .invalidCredentials)
     ])
     @MainActor func captchaChallenge(brand: Brand, errorType: APIError.ErrorType) {
-        // The whole body, as captured in kia_uvo#2025.
-        let body = Data(#"{"error":{"errorCode":"7549"},"responseHeader":{"responseCode":1,"responseDesc":"Failure"}}"#.utf8)
         let error = #expect(throws: APIError.self) {
-            try makeClient(brand: brand).parseCanadaLoginResponse(body)
+            try makeClient(brand: brand).parseCanadaLoginResponse(Data(Self.failure("7549").utf8))
         }
         #expect(error?.errorType == errorType)
     }
 
-    @Test("Kia location uses the SPA channel and the remote referer")
-    @MainActor func kiaLocationHeaders() async throws {
-        let client = makeClient(brand: .kia)
+    @Test("A refused verification code isn't reported as a captcha", arguments: [Brand.kia, .hyundai])
+    @MainActor func refusedCode(brand: Brand) async {
+        // `validateotp` has answered 7549 too (hyundai_kia_connect_api#1169).
+        let client = makeClient(brand: brand, replies: ["validateotp": Self.failure("7549")])
+        client.mfaOtpKey = "key"
+        let error = await #expect(throws: APIError.self) {
+            _ = try await client.verifyMFACode(xid: "xid", otpKey: "", code: "123456")
+        }
+        #expect(error?.errorType == .invalidCredentials)
+        #expect(error?.message == "Verification rejected. Try again or request a new code.")
+    }
+
+    @Test("Location uses the SPA channel, with the remote referer for Kia only", arguments: [
+        (Brand.kia, "kiaconnect.ca", "CWP", String?.some("https://kiaconnect.ca/remote/")),
+        (.hyundai, "mybluelink.ca", "SPA", nil)
+    ])
+    @MainActor func locationHeaders(brand: Brand, host: String, channel: String, referer: String?) async throws {
+        let client = makeClient(brand: brand)
         _ = try await client.fetchVehicleStatus(for: Self.vehicle, authToken: Self.token, cached: true)
 
         let location = try request(to: "fndmcr")
-        #expect(location.url?.host == "kiaconnect.ca")
+        #expect(location.url?.host == host)
         #expect(location.value(forHTTPHeaderField: "from") == "SPA")
-        #expect(location.value(forHTTPHeaderField: "Referer") == "https://kiaconnect.ca/remote/")
+        #expect(location.value(forHTTPHeaderField: "Referer") == referer)
         #expect(location.value(forHTTPHeaderField: "Pauth") == "pauth")
         // The override stays on `fndmcr`.
-        #expect(try request(to: "lstvhclsts").value(forHTTPHeaderField: "from") == "CWP")
+        #expect(try request(to: "lstvhclsts").value(forHTTPHeaderField: "from") == channel)
+    }
+
+    // MARK: Refused PIN
+
+    /// Refreshes on a new client, as the self-hosted server does for every
+    /// call, and returns how many times that sent the PIN.
+    @MainActor
+    private func pinChecksInRefresh(
+        brand: Brand = .kia, pin: String = "1234", accountId: UUID, replies: [String: String] = [:]
+    ) async throws -> Int {
+        let client = makeClient(brand: brand, pin: pin, accountId: accountId, replies: replies)
+        let status = try await client.fetchVehicleStatus(for: Self.vehicle, authToken: Self.token, cached: true)
+        #expect(status.lockStatus == .locked)
+        return StubProtocol.requests.filter { $0.url?.lastPathComponent == "vrfypin" }.count
+    }
+
+    @Test("Status refreshes don't send a refused PIN again", arguments: [Brand.kia, .hyundai])
+    @MainActor func refusedPin(brand: Brand) async throws {
+        let accountId = UUID()
+        let refusal = ["vrfypin": Self.failure("7312")]
+        #expect(try await pinChecksInRefresh(brand: brand, accountId: accountId, replies: refusal) == 1)
+        #expect(try await pinChecksInRefresh(brand: brand, accountId: accountId) == 0)
+        // A corrected PIN, or another account's, is sent.
+        #expect(try await pinChecksInRefresh(brand: brand, pin: "5678", accountId: accountId) == 1)
+        #expect(try await pinChecksInRefresh(brand: brand, accountId: UUID()) == 1)
+    }
+
+    @Test("Location lookups resume once a command's PIN check passes")
+    @MainActor func unlockedPin() async throws {
+        let accountId = UUID()
+        let locked = ["vrfypin": Self.failure("7316")]
+        #expect(try await pinChecksInRefresh(accountId: accountId, replies: locked) == 1)
+        #expect(try await pinChecksInRefresh(accountId: accountId) == 0)
+
+        try await makeClient(brand: .kia, accountId: accountId)
+            .sendCommand(for: Self.vehicle, command: .lock, authToken: Self.token)
+        #expect(try await pinChecksInRefresh(accountId: accountId) == 1)
+    }
+
+    @Test("An expired PIN token isn't taken for a refused PIN")
+    @MainActor func expiredPinToken() async throws {
+        let accountId = UUID()
+        let expired = ["fndmcr": Self.failure("7313")]
+        #expect(try await pinChecksInRefresh(accountId: accountId, replies: expired) == 1)
+        #expect(try await pinChecksInRefresh(accountId: accountId) == 1)
     }
 
     @Test("Kia charge limits use the SPA channel, remote referer, and priority")
@@ -374,5 +445,24 @@ struct KiaCanadaTests {
         #expect(status.gasRange?.percentage == 83)
         #expect(status.odometer == Distance(length: 244.6, units: .kilometers))
         #expect(status.location.latitude == 45.5)
+    }
+
+    /// Keys from tests/fixtures/ca_kia_niro_ev_2022_cached.json.
+    private static let tireLamps = [
+        "tirePressureLampFL", "tirePressureLampFR", "tirePressureLampRL", "tirePressureLampRR", "tirePressureLampAll"
+    ]
+
+    @Test("Reads each tire lamp", arguments: tireLamps)
+    @MainActor func tireLamp(lit: String) throws {
+        let lamps = Dictionary(uniqueKeysWithValues: Self.tireLamps.map { ($0, $0 == lit ? 1 : 0) })
+        let body = try JSONSerialization.data(withJSONObject: [
+            "responseHeader": ["responseCode": 0],
+            "result": ["status": ["tirePressureLamp": lamps]]
+        ])
+        let status = try makeClient(brand: .kia).parseCanadaVehicleStatusResponse(body, for: Self.vehicle)
+
+        let warning = try #require(status.tirePressureWarning)
+        let read = [warning.frontLeft, warning.frontRight, warning.rearLeft, warning.rearRight, warning.all]
+        #expect(read == Self.tireLamps.map { $0 == lit })
     }
 }

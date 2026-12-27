@@ -220,7 +220,7 @@ public final class HyundaiCanadaAPIClient: APIClientBase, APIClientProtocol {
         let shouldFetch = movedSinceLastFetch
             || ((cachedLocation == nil || freshOdometer == nil) && attemptDue)
 
-        guard shouldFetch else {
+        guard shouldFetch, Self.refusedPins[accountId] != pin else {
             guard let cachedLocation else { return data }
             return injectCoordinates(cachedLocation, into: data)
         }
@@ -323,7 +323,14 @@ public final class HyundaiCanadaAPIClient: APIClientBase, APIClientProtocol {
             vin: vehicle.vin
         )
 
-        return try parseCommandAuthResponse(data)
+        do {
+            let authCode = try parseCommandAuthResponse(data)
+            Self.refusedPins[accountId] = nil
+            return authCode
+        } catch let error as APIError where error.errorType == .invalidPin {
+            Self.refusedPins[accountId] = pin
+            throw error
+        }
     }
 
     private func sendCommandRequest(
