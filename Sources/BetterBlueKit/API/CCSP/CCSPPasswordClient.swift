@@ -274,7 +274,7 @@ public class CCSPPasswordClient: APIClientBase {
         if !controlToken.isEmpty, Date() < controlTokenExpiration.addingTimeInterval(-30) {
             return controlToken
         }
-        let pinError = "Bluelink rejected the PIN. Check it in your account settings."
+        let pinError = "\(brand.displayName) rejected the PIN. Check it in your account settings."
         guard !pin.isEmpty, !pinRejected else {
             throw APIError.invalidPin(pinError, apiName: apiName)
         }
