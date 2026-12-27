@@ -221,6 +221,48 @@ void bbk_client_fetch_ev_trip_summary(
 );
 
 /**
+ * Requests a new 360-degree surround-view capture from the vehicle.
+ * Request JSON: { "vehicle": { ... }, "authToken": { ... } }
+ * Result JSON: { "sent": true }
+ */
+void bbk_client_request_surround_view_capture(
+    uint64_t handle,
+    const char *request_json,
+    void *ctx,
+    bbk_completion_callback cb
+);
+
+/**
+ * Fetches surround-view captures currently stored on the server.
+ * Request JSON: { "vehicle": { ... }, "authToken": { ... } }
+ * Result JSON: JSON array of SurroundViewCapture snapshot objects.
+ */
+void bbk_client_fetch_surround_view_captures(
+    uint64_t handle,
+    const char *request_json,
+    void *ctx,
+    bbk_completion_callback cb
+);
+
+/**
+ * Fetches full JPEG imagery for a metadata-only surround-view capture.
+ * Request JSON: { "capture": { ... }, "vehicle": { ... }, "authToken": { ... } }
+ * Result JSON: SurroundViewCapture snapshot object with populated framesBase64.
+ */
+void bbk_client_fetch_surround_view_imagery(
+    uint64_t handle,
+    const char *request_json,
+    void *ctx,
+    bbk_completion_callback cb
+);
+
+/**
+ * Returns the bundled BetterBlueKit troubleshooting markdown document.
+ * Caller must free the returned string with `bbk_string_free`.
+ */
+char *bbk_troubleshooting_markdown(void);
+
+/**
  * Frees a string previously returned by a BetterBlueKitC function.
  */
 void bbk_string_free(char *ptr);

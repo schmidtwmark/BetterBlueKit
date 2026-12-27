@@ -294,6 +294,59 @@ private struct FetchEVTripSummaryRequest: Decodable, Sendable {
     let authToken: AuthToken
 }
 
+private struct SurroundViewCaptureSnapshot: Codable, Sendable {
+    let id: String
+    let vin: String
+    let capturedAtMs: Int64?
+    let location: VehicleStatus.Location?
+    let heading: Int?
+    let doorOpen: VehicleStatus.DoorStatus?
+    let trunkOpen: Bool?
+    let sideMirrorOpen: Bool?
+    let framesBase64: [String]
+    let tiles: [SurroundViewTile]
+    let providerID: String?
+    let isLoaded: Bool
+    let byteCount: Int
+
+    init(from capture: SurroundViewCapture) {
+        self.id = capture.id
+        self.vin = capture.vin
+        self.capturedAtMs = capture.capturedAt.map { Int64($0.timeIntervalSince1970 * 1000.0) }
+        self.location = capture.location
+        self.heading = capture.heading
+        self.doorOpen = capture.doorOpen
+        self.trunkOpen = capture.trunkOpen
+        self.sideMirrorOpen = capture.sideMirrorOpen
+        self.framesBase64 = capture.frames.map { $0.base64EncodedString() }
+        self.tiles = capture.tiles
+        self.providerID = capture.providerID
+        self.isLoaded = capture.isLoaded
+        self.byteCount = capture.byteCount
+    }
+
+    func toCapture() -> SurroundViewCapture {
+        SurroundViewCapture(
+            vin: vin,
+            capturedAt: capturedAtMs.map { Date(timeIntervalSince1970: Double($0) / 1000.0) },
+            location: location,
+            heading: heading,
+            doorOpen: doorOpen,
+            trunkOpen: trunkOpen,
+            sideMirrorOpen: sideMirrorOpen,
+            frames: framesBase64.compactMap { Data(base64Encoded: $0) },
+            tiles: tiles,
+            providerID: providerID
+        )
+    }
+}
+
+private struct FetchSurroundViewImageryRequest: Decodable, Sendable {
+    let capture: SurroundViewCaptureSnapshot
+    let vehicle: Vehicle
+    let authToken: AuthToken
+}
+
 private struct CommandPayload: Decodable, Sendable {
     let type: String
     let climateOptions: ClimateOptions?
@@ -771,6 +824,78 @@ public func bbk_client_fetch_ev_trip_summary(
         let trips = try await client.fetchEVTripSummary(for: req.vehicle, authToken: req.authToken) ?? []
         return trips.map(EVTripSummarySnapshot.init(from:))
     }
+}
+
+@_cdecl("bbk_client_request_surround_view_capture")
+public func bbk_client_request_surround_view_capture(
+    _ handle: UInt64,
+    _ requestJson: UnsafePointer<CChar>?,
+    _ ctx: UnsafeMutableRawPointer?,
+    _ cb: bbk_completion_callback?
+) {
+    let completion = SendableCompletionCallback(fn: cb, ctx: SendableRawPointer(raw: ctx))
+    let req: FetchEVTripSummaryRequest
+    do {
+        req = try decodeJSON(FetchEVTripSummaryRequest.self, from: requestJson)
+    } catch {
+        completion.invoke(ok: false, json: encodeError(error))
+        return
+    }
+    dispatchClientTask(handle: handle, ctx: ctx, cb: cb) { client in
+        try await client.requestSurroundViewCapture(for: req.vehicle, authToken: req.authToken)
+        return ActionAck(sent: true)
+    }
+}
+
+@_cdecl("bbk_client_fetch_surround_view_captures")
+public func bbk_client_fetch_surround_view_captures(
+    _ handle: UInt64,
+    _ requestJson: UnsafePointer<CChar>?,
+    _ ctx: UnsafeMutableRawPointer?,
+    _ cb: bbk_completion_callback?
+) {
+    let completion = SendableCompletionCallback(fn: cb, ctx: SendableRawPointer(raw: ctx))
+    let req: FetchEVTripSummaryRequest
+    do {
+        req = try decodeJSON(FetchEVTripSummaryRequest.self, from: requestJson)
+    } catch {
+        completion.invoke(ok: false, json: encodeError(error))
+        return
+    }
+    dispatchClientTask(handle: handle, ctx: ctx, cb: cb) { client in
+        let captures = try await client.fetchSurroundViewCaptures(for: req.vehicle, authToken: req.authToken)
+        return captures.map(SurroundViewCaptureSnapshot.init(from:))
+    }
+}
+
+@_cdecl("bbk_client_fetch_surround_view_imagery")
+public func bbk_client_fetch_surround_view_imagery(
+    _ handle: UInt64,
+    _ requestJson: UnsafePointer<CChar>?,
+    _ ctx: UnsafeMutableRawPointer?,
+    _ cb: bbk_completion_callback?
+) {
+    let completion = SendableCompletionCallback(fn: cb, ctx: SendableRawPointer(raw: ctx))
+    let req: FetchSurroundViewImageryRequest
+    do {
+        req = try decodeJSON(FetchSurroundViewImageryRequest.self, from: requestJson)
+    } catch {
+        completion.invoke(ok: false, json: encodeError(error))
+        return
+    }
+    dispatchClientTask(handle: handle, ctx: ctx, cb: cb) { client in
+        let loaded = try await client.fetchSurroundViewImagery(
+            for: req.capture.toCapture(),
+            vehicle: req.vehicle,
+            authToken: req.authToken
+        )
+        return SurroundViewCaptureSnapshot(from: loaded)
+    }
+}
+
+@_cdecl("bbk_troubleshooting_markdown")
+public func bbk_troubleshooting_markdown() -> UnsafeMutablePointer<CChar>? {
+    duplicateCString(TroubleshootingDocument.markdown)
 }
 
 @_cdecl("bbk_string_free")

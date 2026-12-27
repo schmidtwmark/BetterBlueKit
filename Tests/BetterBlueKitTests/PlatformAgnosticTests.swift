@@ -115,6 +115,11 @@ struct PlatformAgnosticTests {
         #expect(BetterBlueKitC.bbk_requires_pin("hyundai", "US") == true)
         #expect(BetterBlueKitC.bbk_requires_pin("kia", "US") == false)
         #expect(BetterBlueKitC.bbk_requires_pin("unknown", "US") == false)
+
+        let rawTroubleshooting = BetterBlueKitC.bbk_troubleshooting_markdown()
+        let troubleshootingPtr = try #require(rawTroubleshooting)
+        defer { BetterBlueKitC.bbk_string_free(troubleshootingPtr) }
+        #expect(!String(cString: troubleshootingPtr).isEmpty)
     }
 
     @Test("C-ABI client lifecycle, optional features, async registerDevice, and error handling")
