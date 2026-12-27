@@ -156,7 +156,11 @@ extension KiaUSAAPIClient {
             doorOpen: parseDoorOpen(from: vehicleStatus),
             trunkOpen: trunkOpen,
             hoodOpen: hoodOpen,
-            tirePressureWarning: parseTirePressure(from: vehicleStatus)
+            tirePressureWarning: parseTirePressure(from: vehicleStatus),
+            engineOn: vehicleStatus["engine"] as? Bool,
+            accessoryOn: vehicleStatus["acc"] as? Bool,
+            remoteIgnition: vehicleStatus["remoteIgnition"] as? Bool,
+            transmissionCondition: vehicleStatus["transCond"] as? Bool
         )
     }
 

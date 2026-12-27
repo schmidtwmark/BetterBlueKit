@@ -226,6 +226,30 @@ public struct VehicleStatus: Codable, Hashable, Sendable {
     public var sleepMode: Bool?
     public var washerFluidLow: Bool?
 
+    /// True when the vehicle reports active driver ignition / driving rather
+    /// than parked remote preconditioning (where `acc` is false and
+    /// `remoteIgnition` is true).
+    public var isDriving: Bool {
+        if accessoryOn == true { return true }
+        if engineOn == true, remoteIgnition == false { return true }
+        return false
+    }
+
+    /// Great-circle distance in meters between two valid coordinates, or nil
+    /// when either coordinate is missing (`(0, 0)`).
+    public static func distanceMeters(from a: Location, to b: Location) -> Double? {
+        guard a.hasCoordinates, b.hasCoordinates else { return nil }
+        let earthRadiusMeters = 6_371_000.0
+        let lat1 = a.latitude * .pi / 180
+        let lat2 = b.latitude * .pi / 180
+        let dLat = (b.latitude - a.latitude) * .pi / 180
+        let dLon = (b.longitude - a.longitude) * .pi / 180
+        let sinHalfLat = sin(dLat / 2)
+        let sinHalfLon = sin(dLon / 2)
+        let h = sinHalfLat * sinHalfLat + cos(lat1) * cos(lat2) * sinHalfLon * sinHalfLon
+        return 2 * earthRadiusMeters * asin(min(1, sqrt(h)))
+    }
+
     public struct DoorStatus: Codable, Hashable, Sendable {
         public var frontLeft: Bool
         public var frontRight: Bool

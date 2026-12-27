@@ -367,4 +367,42 @@ struct HyundaiUSAStatusParsingTests {
         let ev = try #require(try parse(json).evStatus)
         #expect(ev.charging)
     }
+
+    @Test("Hyundai USA parses engine/acc/remoteIgnition and distinguishes driving from remote climate")
+    @MainActor func testDrivingDetection() throws {
+        let remoteStatus = try parse(HyundaiUSAStatusSampleJSON.response(vehicleStatus: """
+        {
+          "dateTime": "2026-12-26T16:07:03Z",
+          "doorLock": true,
+          "airCtrlOn": true,
+          "engine": true,
+          "acc": false,
+          "remoteIgnition": true,
+          "transCond": true
+        }
+        """))
+        #expect(remoteStatus.engineOn == true)
+        #expect(remoteStatus.accessoryOn == false)
+        #expect(remoteStatus.remoteIgnition == true)
+        #expect(remoteStatus.isDriving == false)
+
+        let drivingStatus = try parse(HyundaiUSAStatusSampleJSON.response(vehicleStatus: """
+        {
+          "dateTime": "2026-12-26T16:17:20Z",
+          "doorLock": false,
+          "airCtrlOn": true,
+          "engine": true,
+          "acc": true,
+          "remoteIgnition": false,
+          "transCond": false
+        }
+        """))
+        #expect(drivingStatus.isDriving == true)
+
+        let a = VehicleStatus.Location(latitude: 37.7749, longitude: -122.4194)
+        let b = VehicleStatus.Location(latitude: 37.7769, longitude: -122.4194)
+        let dist = try #require(VehicleStatus.distanceMeters(from: a, to: b))
+        #expect(dist > 200 && dist < 250)
+        #expect(VehicleStatus.distanceMeters(from: VehicleStatus.Location(latitude: 0, longitude: 0), to: b) == nil)
+    }
 }

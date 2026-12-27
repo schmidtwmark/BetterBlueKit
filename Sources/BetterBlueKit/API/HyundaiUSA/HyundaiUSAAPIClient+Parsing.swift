@@ -103,7 +103,11 @@ extension HyundaiUSAAPIClient {
             doorOpen: parseDoorOpen(from: statusData),
             trunkOpen: statusData["trunkOpen"] as? Bool,
             hoodOpen: statusData["hoodOpen"] as? Bool,
-            tirePressureWarning: parseTirePressure(from: statusData)
+            tirePressureWarning: parseTirePressure(from: statusData),
+            engineOn: statusData["engine"] as? Bool,
+            accessoryOn: statusData["acc"] as? Bool,
+            remoteIgnition: statusData["remoteIgnition"] as? Bool,
+            transmissionCondition: statusData["transCond"] as? Bool
         )
     }
 
