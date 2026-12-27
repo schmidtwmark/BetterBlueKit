@@ -89,28 +89,8 @@ extension EuropeCCSPClient {
         return result
     }
 
-    /// CCSP `Stamp`: base64 of `authCfb ⊕ "<appId>:<unixSeconds>"`, where the
-    /// XOR runs over the shorter of the two byte strings (the message here).
-    ///
-    /// Ports the canonical scheme from Home Assistant's
-    /// `hyundai_kia_connect_api` (`_get_stamp`) / bluelinky. The previous
-    /// HMAC-SHA256-over-ISO8601 form was accepted on read endpoints but
-    /// rejected with HTTP 403 on the control endpoints, so remote actions
-    /// failed across Europe.
     func generateStamp() -> String {
-        let timestamp = Int(Date().timeIntervalSince1970)
-        let message = Array("\(euBrandSpec.appId):\(timestamp)".utf8)
-        guard let cfbData = Data(base64Encoded: euBrandSpec.authCfb) else {
-            return Data(message).base64EncodedString()
-        }
-        let cfb = Array(cfbData)
-        let count = min(cfb.count, message.count)
-        var xored = [UInt8]()
-        xored.reserveCapacity(count)
-        for index in 0 ..< count {
-            xored.append(cfb[index] ^ message[index])
-        }
-        return Data(xored).base64EncodedString()
+        APIClientBase.ccspStamp(appId: euBrandSpec.appId, key: euBrandSpec.authCfb)
     }
 
     // MARK: Login (CCI token set, legacy refresh token, or password)
@@ -295,17 +275,6 @@ extension EuropeCCSPClient {
                 requestType: .fetchVehicles
             )
             return try parseVehiclesResponse(data)
-        }
-    }
-
-    /// Fuel-kind code from the EU vehicle list: "GN"/"EV"/"PHEV"/"HV"/"PE"
-    /// (per hyundai_kia_connect_api). Plain hybrids fall to .gas since the
-    /// model has no HEV case.
-    static func parseEuropeFuelType(_ code: String) -> FuelType {
-        switch code {
-        case "E", "EV": .electric
-        case "P", "PE", "PHEV": .phev
-        default: .gas
         }
     }
 

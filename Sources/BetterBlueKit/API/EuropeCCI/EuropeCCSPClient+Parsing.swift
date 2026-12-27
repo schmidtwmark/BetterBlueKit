@@ -4,12 +4,13 @@
 //
 //  Shared vehicle-list and vehicle-status parsing for European CCSP clients
 //  (Hyundai Europe and Kia Europe). Both backends share the exact same
-//  CCS2 / legacy JSON envelopes keyed by `HyEuResponseKeyPathMap`.
+//  CCS2 / legacy JSON envelopes keyed by `HyEuResponseKeyPathMap`. On
+//  `APIClientBase` because Australia sends the same payloads.
 //
 
 import Foundation
 
-extension EuropeCCSPClient {
+extension APIClientBase {
 
     func euParseVehiclesResponse(_ data: Data) throws -> [Vehicle] {
         guard
@@ -100,6 +101,17 @@ extension EuropeCCSPClient {
             tirePressureWarning: parseTirePressure(from: vehicleData, pathMap: pathMap),
             engineOn: getBoolFromJson(from: vehicleData, key: pathMap[.engineOn])
         )
+    }
+
+    /// Fuel-kind code from the EU vehicle list: "GN"/"EV"/"PHEV"/"HV"/"PE"
+    /// (per hyundai_kia_connect_api). Plain hybrids fall to .gas since the
+    /// model has no HEV case.
+    static func parseEuropeFuelType(_ code: String) -> FuelType {
+        switch code {
+        case "E", "EV": .electric
+        case "P", "PE", "PHEV": .phev
+        default: .gas
+        }
     }
 
     // MARK: - Sub-parsers

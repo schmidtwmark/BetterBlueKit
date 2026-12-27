@@ -159,9 +159,9 @@ func printUsage() {
       -u, --username <email>    Account username/email
       -p, --password <pass>     Account password
       -rt, --token <token>      Account refresh token (optional, no password in case of use needed)
-      --pin <pin>               Vehicle PIN (required for Hyundai, Kia EU, and Genesis)
+      --pin <pin>               Vehicle PIN (required for Hyundai, Kia EU/IN/AU/NZ, and Genesis)
       -b, --brand <brand>       Brand: 'hyundai', 'kia', or 'genesis' (default: hyundai)
-      -r, --region <region>     Region: 'US', 'CA', 'EU' (default: US; Genesis supports US and CA)
+      -r, --region <region>     Region: 'US', 'CA', 'EU', 'IN', 'AU', 'NZ' (default: US; Genesis supports US, CA and AU)
       --no-redaction            Disable PII redaction in HTTP logs
       --forget                  Discard the saved session for this account and log in fresh
       -h, --help                Show this help message
@@ -764,6 +764,10 @@ func runParseMode() async -> Int32 {
 
         case .vehicleStatus:
             let fuelType = options.fuelType ?? .gas
+            // The vehicle list would say whether the car speaks CCS2. Here only
+            // the shape of the response can.
+            let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+            let state = (json?["resMsg"] as? [String: Any])?["state"] as? [String: Any]
             let vehicle = Vehicle(
                 vin: options.vin,
                 regId: "parse-mode",
@@ -771,7 +775,8 @@ func runParseMode() async -> Int32 {
                 accountId: UUID(),
                 fuelType: fuelType,
                 generation: 2,
-                odometer: Distance(length: 0, units: .miles)
+                odometer: Distance(length: 0, units: .miles),
+                marketOptions: state?["Vehicle"] == nil ? .generic : .hyundaiEurope(ccs2Supported: true)
             )
             let status = try parseVehicleStatus(client: client, data: data, vehicle: vehicle)
             printSuccess("Parsed vehicle status")
@@ -814,6 +819,10 @@ func parseVehicles(client: any APIClientProtocol, data: Data, options: ParseOpti
         return try hyundaiEurope.parseVehiclesResponse(data)
     } else if let kiaEurope = client as? KiaEuropeAPIClient {
         return try kiaEurope.parseVehiclesResponse(data)
+    } else if let hyundaiIndia = client as? HyundaiIndiaAPIClient {
+        return try hyundaiIndia.parseVehiclesResponse(data)
+    } else if let australia = client as? HyundaiAustraliaAPIClient {
+        return try australia.parseVehiclesResponse(data)
     } else if let kiaUSA = client as? KiaUSAAPIClient {
         return try kiaUSA.parseVehiclesResponse(data)
     } else {
@@ -833,6 +842,10 @@ func parseVehicleStatus(client: any APIClientProtocol, data: Data, vehicle: Vehi
         return try hyundaiEurope.parseVehicleStatusResponse(data, nil, for: vehicle)
     } else if let kiaEurope = client as? KiaEuropeAPIClient {
         return try kiaEurope.parseVehicleStatusResponse(data, nil, for: vehicle)
+    } else if let hyundaiIndia = client as? HyundaiIndiaAPIClient {
+        return try hyundaiIndia.parseVehicleStatusResponse(data, for: vehicle)
+    } else if let australia = client as? HyundaiAustraliaAPIClient {
+        return try australia.parseVehicleStatusResponse(data, for: vehicle)
     } else if let kiaUSA = client as? KiaUSAAPIClient {
         return try kiaUSA.parseVehicleStatusResponse(data, for: vehicle)
     } else {

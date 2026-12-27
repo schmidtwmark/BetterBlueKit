@@ -112,7 +112,7 @@ Task {
 
 - Modern async/await API
 - Type-safe configuration and models
-- Support for Hyundai BlueLink, Kia Connect, and Genesis Connect (Canada)
+- Support for Hyundai BlueLink, Kia Connect, and Genesis Connect (US, Canada, Australia)
 - Support for both electric and gas vehicles
 - Plug-in hybrid vehicle support (PHEV)
 - Comprehensive HTTP request/response logging
@@ -130,7 +130,7 @@ Task {
   - Climate status
   - Lock status
   - Charging status
-- Multiple regions supported (US, Canada, Europe, Australia, China, India)
+- Multiple regions supported (US, Canada, Europe, Australia, New Zealand, China, India)
 - Fake API client for testing and development
 
 ## Important Notes
