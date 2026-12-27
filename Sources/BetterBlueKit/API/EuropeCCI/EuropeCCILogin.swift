@@ -125,12 +125,19 @@ struct CCITokenSet: Codable, Equatable {
     }
 }
 
-// MARK: - Redirect-capturing session
+// MARK: - Login session
 
 /// The signin POST answers with a 302 whose `Location` carries the auth code.
 /// The redirect target (oneapp.{brand}.com) is not a real web endpoint, so
-/// the redirect must be captured, never followed.
-private final class NoRedirectDelegate: NSObject, URLSessionTaskDelegate {
+/// that one redirect must be captured, never followed. The authorize GET's
+/// redirects are followed as usual — they set the cookies signin needs.
+final class CCISigninRedirectDelegate: NSObject, URLSessionTaskDelegate {
+    static let signinPath = "/auth/account/signin"
+
+    static func capturesRedirect(of originalRequest: URLRequest?) -> Bool {
+        originalRequest?.url?.path.hasSuffix(signinPath) == true
+    }
+
     func urlSession(
         _ session: URLSession,
         task: URLSessionTask,
@@ -138,39 +145,23 @@ private final class NoRedirectDelegate: NSObject, URLSessionTaskDelegate {
         newRequest request: URLRequest,
         completionHandler: @escaping @Sendable (URLRequest?) -> Void
     ) {
-        completionHandler(nil)
+        completionHandler(Self.capturesRedirect(of: task.originalRequest) ? nil : request)
     }
 }
 
-/// Creates an isolated ephemeral URLSession for a single OneApp/CCI login flow
-/// so authorize cookies stay isolated from other accounts and custom/mock
+/// Creates the URLSession for a single OneApp/CCI login flow. All three
+/// signin steps run on this one session, so the cookies the authorize GET
+/// sets are presented on the signin POST; without them the IDP answers
+/// valid credentials with a 302 back to the login page (BetterBlue#141).
+/// The session is ephemeral, which keeps those cookies in a private
+/// in-memory store (on Linux too), isolated from other accounts. Custom/mock
 /// `protocolClasses` on the client's `urlSession` are preserved.
-private func makeIsolatedLoginSessions(
-    from baseConfiguration: URLSessionConfiguration
-) -> (authorizeSession: URLSession, noRedirectSession: URLSession) {
-    #if canImport(Darwin)
-    let cookieStorage = HTTPCookieStorage()
-    #else
-    let cookieStorage = HTTPCookieStorage.sharedCookieStorage(
-        forGroupContainerIdentifier: "betterblue-cci-\(UUID().uuidString)"
-    )
-    #endif
-    cookieStorage.cookieAcceptPolicy = .always
-
-    let authorizeConfig = URLSessionConfiguration.ephemeral
-    authorizeConfig.httpCookieStorage = cookieStorage
-    authorizeConfig.httpShouldSetCookies = true
-    authorizeConfig.protocolClasses = baseConfiguration.protocolClasses
-
-    let noRedirectConfig = URLSessionConfiguration.ephemeral
-    noRedirectConfig.httpCookieStorage = cookieStorage
-    noRedirectConfig.httpShouldSetCookies = true
-    noRedirectConfig.protocolClasses = baseConfiguration.protocolClasses
-
-    return (
-        URLSession(configuration: authorizeConfig),
-        URLSession(configuration: noRedirectConfig, delegate: NoRedirectDelegate(), delegateQueue: nil)
-    )
+func makeCCILoginSession(from baseConfiguration: URLSessionConfiguration) -> URLSession {
+    let config = URLSessionConfiguration.ephemeral
+    config.httpCookieAcceptPolicy = .always
+    config.httpShouldSetCookies = true
+    config.protocolClasses = baseConfiguration.protocolClasses
+    return URLSession(configuration: config, delegate: CCISigninRedirectDelegate(), delegateQueue: nil)
 }
 
 // MARK: - Flow
@@ -181,15 +172,12 @@ extension APIClientBase {
     /// whose `accessToken` is the CCS token (valid on the legacy ccapi:8080
     /// endpoints) and whose `refreshToken` is the encoded CCI token set.
     func cciPasswordLogin(config: EuropeCCIConfig) async throws -> AuthToken {
-        let (authorizeSession, signinSession) = makeIsolatedLoginSessions(from: urlSession.configuration)
-        defer {
-            authorizeSession.finishTasksAndInvalidate()
-            signinSession.finishTasksAndInvalidate()
-        }
-        try await cciAuthorize(config: config, session: authorizeSession)
-        let jwk = try await cciFetchJWK(config: config, session: authorizeSession)
+        let session = makeCCILoginSession(from: urlSession.configuration)
+        defer { session.finishTasksAndInvalidate() }
+        try await cciAuthorize(config: config, session: session)
+        let jwk = try await cciFetchJWK(config: config, session: session)
         let encryptedHex = try rsaEncryptPKCS1(password: password, jwkN: jwk.modulus, jwkE: jwk.exponent)
-        let code = try await cciSignin(config: config, encryptedHex: encryptedHex, kid: jwk.kid, session: signinSession)
+        let code = try await cciSignin(config: config, encryptedHex: encryptedHex, kid: jwk.kid, session: session)
         let set = try await cciTokenExchange(config: config, code: code)
         let (ccsToken, expiresAt) = try await cciExchangeCCSToken(config: config, set: set)
         return AuthToken(
@@ -304,7 +292,7 @@ extension APIClientBase {
             ("kid", kid),
             ("_csrf", "")
         ]
-        guard let url = URL(string: "\(config.idpHost)/auth/account/signin") else {
+        guard let url = URL(string: config.idpHost + CCISigninRedirectDelegate.signinPath) else {
             throw APIError(message: "Invalid CCI signin URL", apiName: apiName)
         }
         var request = URLRequest(url: url)
