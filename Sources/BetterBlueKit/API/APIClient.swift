@@ -21,6 +21,14 @@ public struct APIClientConfiguration {
     public let rememberMeToken: String?
     public let redactPII: Bool
     public let deviceId: String?
+    /// Base URL of a self-hosted telematics-backend control Worker, e.g.
+    /// `https://telematics-control.example.workers.dev`. When set (with
+    /// `telematicsBackendToken`), the Telematics client reads vehicle state
+    /// from telematics-backend and queues commands through its `/v1/*` API
+    /// instead of calling an automaker API.
+    public let telematicsBackendURL: String?
+    /// Bearer token for telematics-backend's `CONTROL_API_TOKEN` API.
+    public let telematicsBackendToken: String?
     /// Invoked when the API client observes that the server returned a
     /// rotated `rmToken` (or equivalent long-lived "remember-me" credential)
     /// in a login response. The caller is expected to persist the new
@@ -45,6 +53,8 @@ public struct APIClientConfiguration {
         rememberMeToken: String? = nil,
         redactPII: Bool = true,
         deviceId: String? = nil,
+        telematicsBackendURL: String? = nil,
+        telematicsBackendToken: String? = nil,
         onRememberMeTokenRotated: (@MainActor @Sendable (String) -> Void)? = nil,
         onRefreshTokenRotated: (@MainActor @Sendable (String) -> Void)? = nil
     ) {
@@ -59,6 +69,8 @@ public struct APIClientConfiguration {
         self.rememberMeToken = rememberMeToken
         self.redactPII = redactPII
         self.deviceId = deviceId
+        self.telematicsBackendURL = telematicsBackendURL
+        self.telematicsBackendToken = telematicsBackendToken
         self.onRememberMeTokenRotated = onRememberMeTokenRotated
         self.onRefreshTokenRotated = onRefreshTokenRotated
     }
@@ -76,6 +88,8 @@ public struct APIClientConfiguration {
             rememberMeToken: rememberMeToken,
             redactPII: redactPII,
             deviceId: deviceId ?? self.deviceId,
+            telematicsBackendURL: telematicsBackendURL,
+            telematicsBackendToken: telematicsBackendToken,
             onRememberMeTokenRotated: onRememberMeTokenRotated,
             onRefreshTokenRotated: onRefreshTokenRotated
         )

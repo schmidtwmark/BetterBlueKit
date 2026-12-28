@@ -60,7 +60,8 @@ open class APIClientBase {
         headers: [String: String] = [:],
         body: Data? = nil,
         requestType: HTTPRequestType,
-        vin: String? = nil
+        vin: String? = nil,
+        validateStatus: Bool = true
     ) async throws -> (Data, HTTPURLResponse) {
         guard let requestUrl = URL(string: url) else {
             throw APIError(message: "Invalid URL: \(url)", apiName: apiName)
@@ -78,7 +79,9 @@ open class APIClientBase {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
 
-        return try await performLoggedRequest(request, requestType: requestType, vin: vin)
+        return try await performLoggedRequest(
+            request, requestType: requestType, vin: vin, validateStatus: validateStatus
+        )
     }
 
     /// Performs an HTTP request and returns parsed JSON
@@ -88,7 +91,8 @@ open class APIClientBase {
         headers: [String: String] = [:],
         body: [String: Any]? = nil,
         requestType: HTTPRequestType,
-        vin: String? = nil
+        vin: String? = nil,
+        validateStatus: Bool = true
     ) async throws -> (Data, [String: Any], HTTPURLResponse) { // swiftlint:disable:this large_tuple
         let bodyData: Data?
         if let body {
@@ -110,7 +114,8 @@ open class APIClientBase {
             headers: headers,
             body: bodyData,
             requestType: requestType,
-            vin: vin
+            vin: vin,
+            validateStatus: validateStatus
         )
 
         let json = (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
