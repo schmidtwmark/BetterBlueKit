@@ -46,7 +46,7 @@ private enum Sample {
 extension StubServerSuites {
 
     @Suite("Hyundai Brazil")
-    @MainActor
+    @BetterBlueActor
     struct HyundaiBrazilTests {
 
         private let serviceId = "03f7df9b-7626-4853-b7bd-ad1e8d722bd5"

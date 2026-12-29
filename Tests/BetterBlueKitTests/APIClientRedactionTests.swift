@@ -535,7 +535,7 @@ struct APIClientRedactionTests {
 @Suite("APIClientBase Redaction Tests")
 struct APIClientBaseRedactionTests {
 
-    @MainActor
+    @BetterBlueActor
     @Test("APIClientBase redacts Hyundai Canada sensitive headers")
     func testAPIClientBaseRedactsCanadaSensitiveHeaders() {
         let client = makeCanadaClient()
@@ -556,7 +556,7 @@ struct APIClientBaseRedactionTests {
         #expect(result["Content-Type"] == "application/json")
     }
 
-    @MainActor
+    @BetterBlueActor
     @Test("APIClientBase redacts camelCase token fields in body")
     func testAPIClientBaseRedactsCamelCaseTokens() {
         let client = makeCanadaClient()
@@ -620,7 +620,7 @@ struct APIClientBaseRedactionTests {
         #expect(result?.contains("hunter2") == false)
     }
 
-    @MainActor
+    @BetterBlueActor
     private func makeCanadaClient() -> HyundaiCanadaAPIClient {
         let config = APIClientConfiguration(
             region: .canada,

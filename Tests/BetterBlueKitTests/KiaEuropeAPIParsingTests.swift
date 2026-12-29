@@ -231,7 +231,7 @@ enum KiaEuropeSampleJSON {
 
 // MARK: - Helpers
 
-@MainActor
+@BetterBlueActor
 private func makeClient(refreshToken: String? = nil) -> KiaEuropeAPIClient {
     let config = APIClientConfiguration(
         region: .europe,
@@ -251,7 +251,7 @@ private func makeClient(refreshToken: String? = nil) -> KiaEuropeAPIClient {
 struct KiaEuropeAPIClientTests {
 
     @Test("Client initializes with KiaEurope api name")
-    @MainActor func testInitialization() {
+    @BetterBlueActor func testInitialization() {
         let client = makeClient()
         #expect(client.apiName == "KiaEurope")
     }
@@ -261,7 +261,7 @@ struct KiaEuropeAPIClientTests {
 struct KiaEuropeAuthTokenParsingTests {
 
     @Test("Token response with a rotated refresh_token adopts both tokens")
-    @MainActor func testParseFreshToken() throws {
+    @BetterBlueActor func testParseFreshToken() throws {
         let client = makeClient()
         let data = Data(KiaEuropeSampleJSON.tokenResponse.utf8)
 
@@ -273,7 +273,7 @@ struct KiaEuropeAuthTokenParsingTests {
     }
 
     @Test("Refresh-grant response without refresh_token preserves the stored one")
-    @MainActor func testParseRefreshGrantPreservesStoredRefreshToken() throws {
+    @BetterBlueActor func testParseRefreshGrantPreservesStoredRefreshToken() throws {
         let client = makeClient(refreshToken: "ORIGINAL_REFRESH_TOKEN")
         // A refresh-grant response often omits refresh_token; we should fall back.
         let json = """
@@ -288,7 +288,7 @@ struct KiaEuropeAuthTokenParsingTests {
     }
 
     @Test("Missing access_token throws invalidCredentials")
-    @MainActor func testParseMissingAccessTokenThrows() {
+    @BetterBlueActor func testParseMissingAccessTokenThrows() {
         let client = makeClient()
         let data = Data("{ \"expires_in\": 1 }".utf8)
 
@@ -302,7 +302,7 @@ struct KiaEuropeAuthTokenParsingTests {
 struct KiaEuropeVehiclesParsingTests {
 
     @Test("Vehicles response parses single EV9 with CCS2 marketOptions")
-    @MainActor func testParseVehiclesList() throws {
+    @BetterBlueActor func testParseVehiclesList() throws {
         let client = makeClient()
         let data = Data(KiaEuropeSampleJSON.vehiclesList.utf8)
 
@@ -318,7 +318,7 @@ struct KiaEuropeVehiclesParsingTests {
     }
 
     @Test("Empty vehicles array returns no vehicles")
-    @MainActor func testParseEmptyVehiclesList() throws {
+    @BetterBlueActor func testParseEmptyVehiclesList() throws {
         let client = makeClient()
         let data = Data("""
         { "resMsg": { "vehicles": [] }, "resCode": "0000", "retCode": "S" }
@@ -329,7 +329,7 @@ struct KiaEuropeVehiclesParsingTests {
     }
 
     @Test("Malformed response throws")
-    @MainActor func testParseMalformedVehiclesResponseThrows() {
+    @BetterBlueActor func testParseMalformedVehiclesResponseThrows() {
         let client = makeClient()
         let data = Data("{}".utf8)
 
@@ -342,14 +342,14 @@ struct KiaEuropeVehiclesParsingTests {
 @Suite("Kia Europe Parsing — Vehicle Status")
 struct KiaEuropeStatusParsingTests {
 
-    @MainActor private func ev9Vehicle(client: KiaEuropeAPIClient) throws -> Vehicle {
+    @BetterBlueActor private func ev9Vehicle(client: KiaEuropeAPIClient) throws -> Vehicle {
         let data = Data(KiaEuropeSampleJSON.vehiclesList.utf8)
         let vehicles = try client.parseVehiclesResponse(data)
         return try #require(vehicles.first)
     }
 
     @Test("CCS2 status parses battery, range, lock and SOC targets")
-    @MainActor func testParseCCS2Status() throws {
+    @BetterBlueActor func testParseCCS2Status() throws {
         let client = makeClient()
         let vehicle = try ev9Vehicle(client: client)
 
@@ -371,7 +371,7 @@ struct KiaEuropeStatusParsingTests {
     }
 
     @Test("Park-only location falls back when status location is older")
-    @MainActor func testParseLocationFallsBackToPark() throws {
+    @BetterBlueActor func testParseLocationFallsBackToPark() throws {
         let client = makeClient()
         let vehicle = try ev9Vehicle(client: client)
 
@@ -388,7 +388,7 @@ struct KiaEuropeStatusParsingTests {
     }
 
     @Test("Malformed status response throws")
-    @MainActor func testParseMalformedStatusThrows() throws {
+    @BetterBlueActor func testParseMalformedStatusThrows() throws {
         let client = makeClient()
         let vehicle = try ev9Vehicle(client: client)
         let bad = Data("{}".utf8)
@@ -403,14 +403,14 @@ struct KiaEuropeStatusParsingTests {
 @Suite("Kia Europe Parsing — Legacy (non-CCS2) Vehicle Status")
 struct KiaEuropeLegacyStatusParsingTests {
 
-    @MainActor private func eNiroVehicle(client: KiaEuropeAPIClient) throws -> Vehicle {
+    @BetterBlueActor private func eNiroVehicle(client: KiaEuropeAPIClient) throws -> Vehicle {
         let data = Data(KiaEuropeSampleJSON.vehiclesListLegacy.utf8)
         let vehicles = try client.parseVehiclesResponse(data)
         return try #require(vehicles.first)
     }
 
     @Test("Legacy vehicles response parses as non-CCS2")
-    @MainActor func testParseLegacyVehiclesList() throws {
+    @BetterBlueActor func testParseLegacyVehiclesList() throws {
         let client = makeClient()
         let vehicle = try eNiroVehicle(client: client)
         #expect(vehicle.vin == "TESTVIN0000000002")
@@ -418,7 +418,7 @@ struct KiaEuropeLegacyStatusParsingTests {
     }
 
     @Test("Legacy park location parses from gpsDetail (regression: was 0,0)")
-    @MainActor func testParseLegacyLocationFromPark() throws {
+    @BetterBlueActor func testParseLegacyLocationFromPark() throws {
         let client = makeClient()
         let vehicle = try eNiroVehicle(client: client)
 
@@ -435,7 +435,7 @@ struct KiaEuropeLegacyStatusParsingTests {
     }
 
     @Test("Legacy status location wins when park is absent")
-    @MainActor func testParseLegacyLocationFallsBackToStatus() throws {
+    @BetterBlueActor func testParseLegacyLocationFallsBackToStatus() throws {
         let client = makeClient()
         let vehicle = try eNiroVehicle(client: client)
 
@@ -449,7 +449,7 @@ struct KiaEuropeLegacyStatusParsingTests {
     }
 
     @Test("Legacy syncDate parses the datetime string (regression: was year 2612)")
-    @MainActor func testParseLegacySyncDate() throws {
+    @BetterBlueActor func testParseLegacySyncDate() throws {
         let client = makeClient()
         let vehicle = try eNiroVehicle(client: client)
 
@@ -464,7 +464,7 @@ struct KiaEuropeLegacyStatusParsingTests {
     }
 
     @Test("Legacy status parses SOC and 12V battery")
-    @MainActor func testParseLegacyBasics() throws {
+    @BetterBlueActor func testParseLegacyBasics() throws {
         let client = makeClient()
         let vehicle = try eNiroVehicle(client: client)
 
@@ -483,7 +483,7 @@ struct KiaEuropeLegacyStatusParsingTests {
     }
 
     @Test("CCS2 status still parses epoch-millis syncDate")
-    @MainActor func testParseCCS2SyncDateUnchanged() throws {
+    @BetterBlueActor func testParseCCS2SyncDateUnchanged() throws {
         let client = makeClient()
         let data = Data(KiaEuropeSampleJSON.vehiclesList.utf8)
         let vehicle = try #require(try client.parseVehiclesResponse(data).first)
@@ -500,7 +500,7 @@ struct KiaEuropeLegacyStatusParsingTests {
     }
 
     @Test("CCS2 PHEV parses gasRange and prefers DTE.EV for evRange")
-    @MainActor func testParseCCS2PHEV() throws {
+    @BetterBlueActor func testParseCCS2PHEV() throws {
         let client = makeClient()
         let phev = Vehicle(
             vin: "TESTKIAPHEV000001",

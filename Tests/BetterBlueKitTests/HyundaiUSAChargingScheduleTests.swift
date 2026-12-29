@@ -101,7 +101,7 @@ enum HyundaiUSAScheduleSampleJSON {
 @Suite("Hyundai USA Charging Schedule")
 struct HyundaiUSAChargingScheduleTests {
 
-    @MainActor private func makeClient(brand: Brand = .hyundai) -> HyundaiUSAAPIClient {
+    @BetterBlueActor private func makeClient(brand: Brand = .hyundai) -> HyundaiUSAAPIClient {
         HyundaiUSAAPIClient(configuration: APIClientConfiguration(
             region: .usa, brand: brand, username: "test@example.com",
             password: "password123", pin: "1234", accountId: UUID()
@@ -116,7 +116,7 @@ struct HyundaiUSAChargingScheduleTests {
         )
     }
 
-    @MainActor private func parse(_ json: String) throws -> VehicleStatus.EVStatus {
+    @BetterBlueActor private func parse(_ json: String) throws -> VehicleStatus.EVStatus {
         let status = try makeClient().parseVehicleStatusResponse(Data(json.utf8), for: makeVehicle())
         return try #require(status.evStatus)
     }
@@ -192,7 +192,7 @@ struct HyundaiUSAChargingScheduleTests {
     // MARK: Waiting + estimated window
 
     @Test("Plugged in waiting: flagged as waiting, with the car's estimated window")
-    @MainActor func waitingStatus() throws {
+    @BetterBlueActor func waitingStatus() throws {
         let ev = try parse(HyundaiUSAScheduleSampleJSON.status(plugged: true))
         #expect(!ev.charging)
         #expect(ev.isWaitingForScheduledCharge)
@@ -212,7 +212,7 @@ struct HyundaiUSAChargingScheduleTests {
     }
 
     @Test("expectedChargeStart prefers the car's estimate, then the next off-peak start")
-    @MainActor func expectedStart() throws {
+    @BetterBlueActor func expectedStart() throws {
         let ev = try parse(HyundaiUSAScheduleSampleJSON.status(plugged: true))
         let estimate = try #require(ev.estimatedChargeStart)
         #expect(ev.expectedChargeStart(after: estimate.addingTimeInterval(-3600)) == estimate)
@@ -225,7 +225,7 @@ struct HyundaiUSAChargingScheduleTests {
     }
 
     @Test("Unplugged: no estimated window from the day-7 placeholder, schedule still read")
-    @MainActor func unplugged() throws {
+    @BetterBlueActor func unplugged() throws {
         let ev = try parse(HyundaiUSAScheduleSampleJSON.status(
             plugged: false, ect: HyundaiUSAScheduleSampleJSON.unpluggedEct
         ))
@@ -324,7 +324,7 @@ struct HyundaiUSAChargingScheduleTests {
     // MARK: Support
 
     @Test("Hyundai USA declares the feature; Genesis USA refuses the write before any request")
-    @MainActor func support() async throws {
+    @BetterBlueActor func support() async throws {
         #expect(makeClient().supportsChargingSchedule())
         let genesis = makeClient(brand: .genesis)
         #expect(!genesis.supportsChargingSchedule())

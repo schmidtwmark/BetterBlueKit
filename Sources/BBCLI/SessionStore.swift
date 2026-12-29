@@ -39,6 +39,17 @@
 
 import BetterBlueKit
 import Foundation
+#if canImport(Darwin)
+import Darwin
+#elseif canImport(Android)
+import Android
+#elseif canImport(Glibc)
+import Glibc
+#elseif canImport(Musl)
+import Musl
+#elseif canImport(WinSDK)
+import WinSDK
+#endif
 
 /// What one account's saved session holds.
 struct CLISession: Codable {
@@ -125,6 +136,14 @@ enum SessionStore {
 
             let data = try JSONEncoder().encode(sessions)
 
+            #if canImport(WinSDK)
+            let tempFile = directory.appendingPathComponent(".sessions.\(UUID().uuidString).tmp")
+            try data.write(to: tempFile, options: .atomic)
+            if manager.fileExists(atPath: file.path) {
+                try? manager.removeItem(at: file)
+            }
+            try manager.moveItem(at: tempFile, to: file)
+            #else
             // Write to a sibling temp file created directly with mode 0o600
             // and atomically rename into place so credentials are never
             // momentarily world-readable via default umask.
@@ -145,6 +164,7 @@ enum SessionStore {
                 try? manager.removeItem(at: tempFile)
                 throw NSError(domain: NSPOSIXErrorDomain, code: Int(err))
             }
+            #endif
         } catch {
             // Never fatal: a CLI that can't cache its session should still
             // work, just with an MFA prompt each run.

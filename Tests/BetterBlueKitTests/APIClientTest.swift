@@ -71,7 +71,7 @@ struct APIClientConfigurationTests {
     }
 
     @Test("with() preserves the onRememberMeTokenRotated callback")
-    @MainActor func testWithPreservesRememberMeTokenCallback() {
+    @BetterBlueActor func testWithPreservesRememberMeTokenCallback() {
         let config = APIClientConfiguration(
             region: .usa,
             brand: .kia,
@@ -109,7 +109,7 @@ struct HTTPMethodTests {
 struct APIClientProtocolDefaultTests {
 
     @Test("Default supportsMFA returns false")
-    @MainActor func testDefaultSupportsMFA() {
+    @BetterBlueActor func testDefaultSupportsMFA() {
         // HyundaiUSAAPIClient does not override supportsMFA, so it should use default
         let config = APIClientConfiguration(
             region: .usa,
@@ -125,7 +125,7 @@ struct APIClientProtocolDefaultTests {
     }
 
     @Test("KiaUSAAPIClient supports MFA")
-    @MainActor func testKiaSupportsMFA() {
+    @BetterBlueActor func testKiaSupportsMFA() {
         let config = APIClientConfiguration(
             region: .usa,
             brand: .kia,
@@ -146,7 +146,7 @@ struct APIClientProtocolDefaultTests {
 struct APIClientFactoryTests {
 
     @Test("Create Hyundai USA client")
-    @MainActor func testCreateHyundaiUSAClient() throws {
+    @BetterBlueActor func testCreateHyundaiUSAClient() throws {
         let config = APIClientConfiguration(
             region: .usa,
             brand: .hyundai,
@@ -161,7 +161,7 @@ struct APIClientFactoryTests {
     }
 
     @Test("Create Kia USA client")
-    @MainActor func testCreateKiaUSAClient() throws {
+    @BetterBlueActor func testCreateKiaUSAClient() throws {
         let config = APIClientConfiguration(
             region: .usa,
             brand: .kia,
@@ -176,7 +176,7 @@ struct APIClientFactoryTests {
     }
 
     @Test("Create Hyundai Europe client")
-    @MainActor func testCreateHyundaiEuropeClient() throws {
+    @BetterBlueActor func testCreateHyundaiEuropeClient() throws {
         let config = APIClientConfiguration(
             region: .europe,
             brand: .hyundai,
@@ -191,7 +191,7 @@ struct APIClientFactoryTests {
     }
 
     @Test("Unsupported Genesis region throws error")
-    @MainActor func testUnsupportedRegionThrows() {
+    @BetterBlueActor func testUnsupportedRegionThrows() {
         let config = APIClientConfiguration(
             region: .china,
             brand: .genesis,
@@ -212,7 +212,7 @@ struct APIClientFactoryTests {
     }
 
     @Test("Create Hyundai Canada client")
-    @MainActor func testCreateHyundaiCanadaClient() throws {
+    @BetterBlueActor func testCreateHyundaiCanadaClient() throws {
         let config = APIClientConfiguration(
             region: .canada,
             brand: .hyundai,
@@ -226,7 +226,7 @@ struct APIClientFactoryTests {
         #expect(client is HyundaiCanadaAPIClient)
     }
 
-    @Test @MainActor func `Create Genesis Canada client`() throws {
+    @Test @BetterBlueActor func `Create Genesis Canada client`() throws {
         let config = APIClientConfiguration(
             region: .canada,
             brand: .genesis,
@@ -245,7 +245,7 @@ struct APIClientFactoryTests {
     }
 
     @Test("Fake brand throws error")
-    @MainActor func testFakeBrandThrows() {
+    @BetterBlueActor func testFakeBrandThrows() {
         let config = APIClientConfiguration(
             region: .usa,
             brand: .fake,
@@ -323,7 +323,7 @@ struct ExtractNumberFunctionTests {
 struct RegionNotSupportedTests {
 
     @Test("Hyundai Canada client can be created")
-    @MainActor func testHyundaiCanadaClientCreation() {
+    @BetterBlueActor func testHyundaiCanadaClientCreation() {
         let config = APIClientConfiguration(
             region: .canada,
             brand: .hyundai,
@@ -338,7 +338,7 @@ struct RegionNotSupportedTests {
     }
 
     @Test("Kia Canada uses the shared Canada client under its own name")
-    @MainActor func testKiaCanadaClientName() {
+    @BetterBlueActor func testKiaCanadaClientName() {
         let config = APIClientConfiguration(
             region: .canada,
             brand: .kia,

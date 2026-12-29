@@ -10,7 +10,7 @@ import Testing
 @Suite("Genesis Canada Parsing")
 struct GenesisCanadaParsingTests {
 
-    @MainActor
+    @BetterBlueActor
     private func makeClient() -> GenesisCanadaAPIClient {
         let config = APIClientConfiguration(
             region: .canada,
@@ -43,7 +43,7 @@ struct GenesisCanadaParsingTests {
         """.utf8)
     }
 
-    @Test @MainActor func `Genesis Canada vehicle list parses a gasoline GV70`() throws {
+    @Test @BetterBlueActor func `Genesis Canada vehicle list parses a gasoline GV70`() throws {
         let config = APIClientConfiguration(
             region: .canada,
             brand: .genesis,
@@ -83,7 +83,7 @@ struct GenesisCanadaParsingTests {
         #expect(vehicle.generation == 3)
     }
 
-    @Test @MainActor func `Genesis OTP challenge accepts response code zero`() {
+    @Test @BetterBlueActor func `Genesis OTP challenge accepts response code zero`() {
         let data = Data("""
         {
           "responseHeader": { "responseCode": 0 },
@@ -95,7 +95,7 @@ struct GenesisCanadaParsingTests {
 
     /// Trimmed from a real 2024 gas GV70 response. Coordinates are synthetic;
     /// the other values retain the reported units.
-    @Test @MainActor func `Genesis gasoline status uses the supplied location without EV data`() throws {
+    @Test @BetterBlueActor func `Genesis gasoline status uses the supplied location without EV data`() throws {
         let data = Data("""
         {
           "responseHeader": {"responseCode": 0},
@@ -127,7 +127,7 @@ struct GenesisCanadaParsingTests {
         #expect(status.syncDate == ISO8601DateFormatter().date(from: "2026-10-26T01:43:51Z"))
     }
 
-    @MainActor
+    @BetterBlueActor
     @Test(arguments: [
         (["7402", "7403", "7404", "7406", "7549", "7602", "7606"], APIError.ErrorType.invalidCredentials),
         (["7310", "7311", "7312", "7313", "7314", "7315", "7316"], .invalidPin),
@@ -148,7 +148,7 @@ struct GenesisCanadaParsingTests {
         }
     }
 
-    @Test @MainActor func `Genesis error block under response code zero still throws`() {
+    @Test @BetterBlueActor func `Genesis error block under response code zero still throws`() {
         let data = Data("""
         {"responseHeader":{"responseCode":0,"responseDesc":"Success"},
         "error":{"errorCode":"6533","errorDesc":"Previous request is pending"}}
@@ -165,7 +165,7 @@ struct GenesisCanadaParsingTests {
 
     @Test(arguments: [
         #"null"#, #"{}"#, #"{"errorCode":""}"#, #"{"errorCode":"0"}"#, #"{"errorCode":0}"#
-    ]) @MainActor func `Genesis success with an empty error block parses`(errorBlock: String) throws {
+    ]) @BetterBlueActor func `Genesis success with an empty error block parses`(errorBlock: String) throws {
         let data = Data("""
         {"responseHeader":{"responseCode":0},"error":\(errorBlock),"result":{}}
         """.utf8)

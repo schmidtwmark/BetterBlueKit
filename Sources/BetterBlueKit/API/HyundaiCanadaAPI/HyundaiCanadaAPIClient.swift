@@ -12,7 +12,7 @@ import Foundation
 /// Kia Canada (kiaconnect.ca) runs the same `tods` JSON API as Hyundai
 /// Canada with the same client credentials, so this client serves both and
 /// switches the host and a few request headers on `brand`.
-@MainActor
+@BetterBlueActor
 public final class HyundaiCanadaAPIClient: APIClientBase, APIClientProtocol {
 
     // MARK: - Constants
@@ -88,13 +88,13 @@ public final class HyundaiCanadaAPIClient: APIClientBase, APIClientProtocol {
     var baseURL: String { region.apiBaseURL(for: brand) }
     var apiBaseURL: String { "\(baseURL)/tods/api" }
 
-    public override var apiName: String { brand == .kia ? "KiaCanada" : "HyundaiCanada" }
+    nonisolated public override var apiName: String { brand == .kia ? "KiaCanada" : "HyundaiCanada" }
 
     // MARK: - APIClientProtocol Implementation
 
     // Declared here rather than in `+MFA` so one list covers every
     // optional capability the Canada client implements.
-    public func optionalFeaturesSupported() -> [OptionalAPIFeature] {
+    nonisolated public func optionalFeaturesSupported() -> [OptionalAPIFeature] {
         // Surround view over Kia's web-portal profile is unverified.
         brand == .kia ? [.mfa] : [.mfa, .surroundView, .surroundViewCapture]
     }

@@ -9,16 +9,16 @@ import Foundation
 
 // MARK: - Fake API Client
 
-@MainActor
+@BetterBlueActor
 public class FakeAPIClient: APIClientProtocol {
-    private let region: Region
-    private let username: String
-    private let password: String
-    private let pin: String
-    private let accountId: UUID
-    private let vehicleProvider: FakeVehicleProvider
+    nonisolated private let region: Region
+    nonisolated private let username: String
+    nonisolated private let password: String
+    nonisolated private let pin: String
+    nonisolated private let accountId: UUID
+    nonisolated private let vehicleProvider: FakeVehicleProvider
 
-    public init(
+    nonisolated public init(
         configuration: APIClientConfiguration,
         vehicleProvider: FakeVehicleProvider,
     ) {
@@ -114,7 +114,7 @@ public class FakeAPIClient: APIClientProtocol {
     // Fake vehicles always claim surround view and charging schedules so
     // the features can be exercised in the simulator; the provider decides what imagery (if
     // any) comes back.
-    public func optionalFeaturesSupported() -> [OptionalAPIFeature] {
+    nonisolated public func optionalFeaturesSupported() -> [OptionalAPIFeature] {
         [.surroundView, .surroundViewCapture, .chargingSchedule]
     }
 
@@ -135,8 +135,8 @@ public class FakeAPIClient: APIClientProtocol {
 
 // MARK: - Vehicle Provider Protocol
 
-@MainActor
-public protocol FakeVehicleProvider {
+@BetterBlueActor
+public protocol FakeVehicleProvider: Sendable {
     func getFakeVehicles(for username: String, accountId: UUID) async throws -> [Vehicle]
     func getVehicleStatus(for vin: String, accountId: UUID) async throws -> VehicleStatus
     func executeCommand(_ command: VehicleCommand, for vin: String, accountId: UUID) async throws

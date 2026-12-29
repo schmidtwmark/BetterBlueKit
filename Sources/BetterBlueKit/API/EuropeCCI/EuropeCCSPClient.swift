@@ -39,7 +39,7 @@ struct EuropeCCSPBrandSpec {
 /// A European CCSP client: supplies the brand constants and response
 /// parsers; inherits every shared flow (login ladder, device registration,
 /// status fetch, command routing) from the extension below.
-@MainActor
+@BetterBlueActor
 protocol EuropeCCSPClient: APIClientBase {
     var euBrandSpec: EuropeCCSPBrandSpec { get }
     var baseURL: String { get }

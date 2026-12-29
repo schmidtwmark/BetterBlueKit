@@ -19,7 +19,7 @@ import FoundationNetworking
 /// clients. India, Australia/NZ and China serve multiple brands on a shared
 /// backend, differing only in host and `CCSPAppCredentials`. Japan and Brazil
 /// are Hyundai only.
-@MainActor
+@BetterBlueActor
 public class CCSPPasswordClient: APIClientBase {
 
     /// `User-Agent` of the official app the backend expects.

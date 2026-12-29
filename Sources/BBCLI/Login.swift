@@ -133,7 +133,9 @@ func performLogin(state: CLIState) async throws {
             onRememberMeTokenRotated: { rotated in
                 // The backend rotates this periodically; persisting the new
                 // value is what keeps the next launch from re-challenging.
-                state.updateSession { $0.rememberMeToken = rotated }
+                Task { @MainActor in
+                    state.updateSession { $0.rememberMeToken = rotated }
+                }
             }
         )
     }

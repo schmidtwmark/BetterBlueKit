@@ -15,7 +15,7 @@ import Foundation
 
 // MARK: - Hyundai Europe API Client
 
-@MainActor
+@BetterBlueActor
 public final class HyundaiEuropeAPIClient: APIClientBase, APIClientProtocol, EuropeCCSPClient {
 
     // MARK: - Constants
@@ -39,7 +39,7 @@ public final class HyundaiEuropeAPIClient: APIClientBase, APIClientProtocol, Eur
     var authBaseURL: String { "https://idpconnect-eu.hyundai.com" }
     var apiHost = Brand.hyundaiBaseUrl(region: Region.europe).replacing(/https:\/\//, with: "")
 
-    public override var apiName: String { "HyundaiEurope" }
+    nonisolated public override var apiName: String { "HyundaiEurope" }
 
     // MARK: - Overrides
 

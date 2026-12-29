@@ -16,7 +16,7 @@ import Foundation
 
 // MARK: - Hyundai USA API Client
 
-@MainActor
+@BetterBlueActor
 public final class HyundaiUSAAPIClient: APIClientBase, APIClientProtocol {
 
     // MARK: - Constants
@@ -32,9 +32,9 @@ public final class HyundaiUSAAPIClient: APIClientBase, APIClientProtocol {
         "api.telematics.hyundaiusa.com"
     }
 
-    var isGenesis: Bool { brand == .genesis }
+    nonisolated var isGenesis: Bool { brand == .genesis }
 
-    public override var apiName: String { isGenesis ? "GenesisUSA" : "HyundaiUSA" }
+    nonisolated public override var apiName: String { isGenesis ? "GenesisUSA" : "HyundaiUSA" }
 
     /// "G" for Genesis (ha_kia_hyundai_USA `us_genesis.py`), "H" for Hyundai.
     var brandIndicator: String { isGenesis ? "G" : "H" }
@@ -216,7 +216,7 @@ public final class HyundaiUSAAPIClient: APIClientBase, APIClientProtocol {
         return infos
     }
 
-    public func optionalFeaturesSupported() -> [OptionalAPIFeature] {
+    nonisolated public func optionalFeaturesSupported() -> [OptionalAPIFeature] {
         // Genesis USA: EV trip details answered for a GV70 EV in
         // kia_uvo#1455; surround view has no Genesis report either way.
         isGenesis ? [.evTripSummary] : [.evTripSummary, .surroundView, .surroundViewCapture, .chargingSchedule]

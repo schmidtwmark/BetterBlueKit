@@ -90,7 +90,21 @@ func fetchSurroundView(state: CLIState) async throws {
 /// chosen with `-b`/`-r` picks the parser. For Kia, feed it an
 /// `lbs/svm/inquire` response with each entry's `image` merged in — that
 /// is the shape the client assembles before parsing.
-@MainActor
+@BetterBlueActor
+private func fetchFormattedFeatureTree(
+    kia: KiaUSAAPIClient,
+    vehicle: Vehicle,
+    token: AuthToken
+) async throws -> String {
+    let features = try await kia.fetchVehicleFeatureTree(for: vehicle, authToken: token)
+    if let pretty = try? JSONSerialization.data(withJSONObject: features, options: [.prettyPrinted, .sortedKeys]),
+       let text = String(bytes: pretty, encoding: .utf8) {
+        return text
+    }
+    return String(describing: features)
+}
+
+@BetterBlueActor
 func parseSurroundView(
     client: any APIClientProtocol,
     data: Data,
@@ -171,14 +185,8 @@ func probeVehicleFeatures(state: CLIState) async throws {
 
     printSubheader("Probing Feature Tree for \(vehicle.model)")
 
-    let features = try await kia.fetchVehicleFeatureTree(for: vehicle, authToken: token)
-
-    if let pretty = try? JSONSerialization.data(withJSONObject: features, options: [.prettyPrinted, .sortedKeys]),
-       let text = String(bytes: pretty, encoding: .utf8) {
-        print(text)
-    } else {
-        print(features)
-    }
+    let formatted = try await fetchFormattedFeatureTree(kia: kia, vehicle: vehicle, token: token)
+    print(formatted)
 
     print("")
     switch try await kia.reportsSurroundView(for: vehicle, authToken: token) {

@@ -42,7 +42,7 @@ struct EuropeCCIRefreshFallbackTests {
         override func stopLoading() {}
     }
 
-    @MainActor
+    @BetterBlueActor
     private func passwordLoginAttempts(refreshCode: Int) async -> Int {
         StubProtocol.refreshCode = refreshCode
         StubProtocol.paths = []

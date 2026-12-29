@@ -227,7 +227,7 @@ enum HyundaiUSAStatusSampleJSON {
 @Suite("Hyundai USA Status Parsing")
 struct HyundaiUSAStatusParsingTests {
 
-    @MainActor private func makeClient() -> HyundaiUSAAPIClient {
+    @BetterBlueActor private func makeClient() -> HyundaiUSAAPIClient {
         HyundaiUSAAPIClient(configuration: APIClientConfiguration(
             region: .usa, brand: .hyundai, username: "test@example.com",
             password: "password123", pin: "1234", accountId: UUID()
@@ -242,7 +242,7 @@ struct HyundaiUSAStatusParsingTests {
         )
     }
 
-    @MainActor private func parse(_ json: String) throws -> VehicleStatus {
+    @BetterBlueActor private func parse(_ json: String) throws -> VehicleStatus {
         try makeClient().parseVehicleStatusResponse(Data(json.utf8), for: makeVehicle())
     }
 
@@ -253,7 +253,7 @@ struct HyundaiUSAStatusParsingTests {
     }
 
     @Test("AC charging reports the charge rate and time remaining")
-    @MainActor func testACCharging() throws {
+    @BetterBlueActor func testACCharging() throws {
         let ioniq5 = try #require(try parse(HyundaiUSAStatusSampleJSON.ioniq5ACCharging).evStatus)
         #expect(ioniq5.charging)
         #expect(ioniq5.chargeSpeed == 1.4)
@@ -269,7 +269,7 @@ struct HyundaiUSAStatusParsingTests {
     }
 
     @Test("DC fast charge reports realTimePower, not the AC Standard figure")
-    @MainActor func testDCChargeUsesRealTimePower() throws {
+    @BetterBlueActor func testDCChargeUsesRealTimePower() throws {
         // Synthetic, shaped after hyundai_kia_connect_api#1270's account:
         // Standard holds the car's AC rate, realTimePower the DC rate.
         var json = HyundaiUSAStatusSampleJSON.ioniq5ACCharging
@@ -281,7 +281,7 @@ struct HyundaiUSAStatusParsingTests {
     }
 
     @Test("DC rate reported in batteryFstChrgPower still shows")
-    @MainActor func testDCChargeInFastPowerField() throws {
+    @BetterBlueActor func testDCChargeInFastPowerField() throws {
         // Synthetic, shaped after pyvisioniq's account of a 143 kW DC
         // session: Standard at 0 and the rate in batteryFstChrgPower.
         let fast = tweak(
@@ -298,7 +298,7 @@ struct HyundaiUSAStatusParsingTests {
     }
 
     @Test("Without realTimePower the rate falls back to batteryStndChrgPower")
-    @MainActor func testFallbackToStandardPower() throws {
+    @BetterBlueActor func testFallbackToStandardPower() throws {
         let ev = try #require(
             try parse(HyundaiUSAStatusSampleJSON.acChargingWithoutRealTimePower).evStatus
         )
@@ -308,7 +308,7 @@ struct HyundaiUSAStatusParsingTests {
     }
 
     @Test("A rate only counts while charging, and never below 0")
-    @MainActor func testChargeRateGatedOnCharging() throws {
+    @BetterBlueActor func testChargeRateGatedOnCharging() throws {
         let unplugged = try #require(try parse(HyundaiUSAStatusSampleJSON.ioniq6Unplugged).evStatus)
         #expect(!unplugged.charging)
         #expect(!unplugged.pluggedIn)
@@ -331,7 +331,7 @@ struct HyundaiUSAStatusParsingTests {
     }
 
     @Test("Plugged in and waiting for a scheduled charge isn't charging")
-    @MainActor func testWaitingForScheduledCharge() throws {
+    @BetterBlueActor func testWaitingForScheduledCharge() throws {
         let ev = try #require(
             try parse(HyundaiUSAStatusSampleJSON.ioniq5WaitingForScheduledCharge).evStatus
         )
@@ -343,7 +343,7 @@ struct HyundaiUSAStatusParsingTests {
     }
 
     @Test("A charge with a rate but no time remaining still counts")
-    @MainActor func testRateWithoutTimeRemaining() throws {
+    @BetterBlueActor func testRateWithoutTimeRemaining() throws {
         // Synthetic: the Kona mid-charge with `atc` at 0, as near a
         // charge limit.
         let json = tweak(
@@ -356,7 +356,7 @@ struct HyundaiUSAStatusParsingTests {
     }
 
     @Test("Without an atc field, batteryCharge alone decides")
-    @MainActor func testChargingWithoutTimeRemainingField() throws {
+    @BetterBlueActor func testChargingWithoutTimeRemainingField() throws {
         // Synthetic: the waiting payload minus `remainTime2`, as a car
         // that doesn't report one would send it.
         var json = HyundaiUSAStatusSampleJSON.ioniq5WaitingForScheduledCharge
@@ -369,7 +369,7 @@ struct HyundaiUSAStatusParsingTests {
     }
 
     @Test("Hyundai USA parses engine/acc/remoteIgnition and distinguishes driving from remote climate")
-    @MainActor func testDrivingDetection() throws {
+    @BetterBlueActor func testDrivingDetection() throws {
         let remoteStatus = try parse(HyundaiUSAStatusSampleJSON.response(vehicleStatus: """
         {
           "dateTime": "2026-12-26T16:07:03Z",

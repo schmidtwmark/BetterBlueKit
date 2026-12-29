@@ -21,10 +21,10 @@ import Foundation
 
 /// Serves Hyundai Australia, Kia Australia, Genesis Australia and Kia New
 /// Zealand, switching on `configuration.region` and `configuration.brand`.
-@MainActor
+@BetterBlueActor
 public final class HyundaiAustraliaAPIClient: CCSPPasswordClient, APIClientProtocol {
 
-    public override var apiName: String {
+    nonisolated public override var apiName: String {
         switch (region, brand) {
         case (.newZealand, _): "KiaNewZealand"
         case (_, .kia): "KiaAustralia"

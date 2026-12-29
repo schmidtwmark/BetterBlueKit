@@ -125,7 +125,7 @@ struct SurroundViewTests {
 
     // MARK: - Hyundai Canada payload
 
-    @MainActor
+    @BetterBlueActor
     private func makeClient() -> HyundaiCanadaAPIClient {
         HyundaiCanadaAPIClient(configuration: APIClientConfiguration(
             region: .canada,
@@ -137,7 +137,7 @@ struct SurroundViewTests {
         ))
     }
 
-    @MainActor
+    @BetterBlueActor
     @Test(arguments: [false, true]) func `Genesis surround view rejects unsupported calls`(capture: Bool) async {
         let session = URLSession(configuration: .ephemeral)
 
@@ -203,7 +203,7 @@ struct SurroundViewTests {
     }
 
     @Test("A capture's imagery and metadata are parsed")
-    @MainActor func testParsesCapture() throws {
+    @BetterBlueActor func testParsesCapture() throws {
         let captures = try makeClient().parseCanadaSurroundViewResponse(
             makePayload(entries: [(utcTime: "20260826003935", marker: 0x11)]),
             for: makeVehicle()
@@ -225,7 +225,7 @@ struct SurroundViewTests {
     /// `utcTime` has no timezone in it — reading it as local time would
     /// shift every capture by the user's offset.
     @Test("utcTime is read as UTC")
-    @MainActor func testTimestampIsUTC() throws {
+    @BetterBlueActor func testTimestampIsUTC() throws {
         let captures = try makeClient().parseCanadaSurroundViewResponse(
             makePayload(entries: [(utcTime: "20260826003935", marker: 0x11)]),
             for: makeVehicle()
@@ -245,7 +245,7 @@ struct SurroundViewTests {
     }
 
     @Test("Captures are returned newest first")
-    @MainActor func testCapturesSortedNewestFirst() throws {
+    @BetterBlueActor func testCapturesSortedNewestFirst() throws {
         let captures = try makeClient().parseCanadaSurroundViewResponse(
             makePayload(entries: [
                 (utcTime: "20260713192923", marker: 0x11),
@@ -261,7 +261,7 @@ struct SurroundViewTests {
     }
 
     @Test("An entry with unusable imagery is skipped, not fatal")
-    @MainActor func testSkipsUndecodableEntry() throws {
+    @BetterBlueActor func testSkipsUndecodableEntry() throws {
         let payload = Data("""
         {
           "responseHeader": {"responseDesc": "Success", "responseCode": 0},
@@ -273,7 +273,7 @@ struct SurroundViewTests {
     }
 
     @Test("A response without svmLocations throws")
-    @MainActor func testMissingLocationsThrows() {
+    @BetterBlueActor func testMissingLocationsThrows() {
         let payload = Data("""
         {"responseHeader": {"responseDesc": "Success", "responseCode": 0}, "result": {}}
         """.utf8)
@@ -513,7 +513,7 @@ struct SurroundViewTests {
     /// `unit` is `true` under `dte` but `1` under `distanceToEmpty`
     /// (BetterBlue#98) — so the open/closed flags must accept both.
     @Test("Open/closed flags accept booleans, numbers and strings")
-    @MainActor func testFlagsTolerateNumbers() throws {
+    @BetterBlueActor func testFlagsTolerateNumbers() throws {
         let payload = Data("""
         {
           "responseHeader": {"responseDesc": "Success", "responseCode": 0},
@@ -541,7 +541,7 @@ struct SurroundViewTests {
     /// An absent flag stays nil so the UI can hide the row, rather than
     /// claiming the trunk is closed when the payload never said.
     @Test("A missing flag stays nil rather than defaulting to false")
-    @MainActor func testMissingFlagIsNil() throws {
+    @BetterBlueActor func testMissingFlagIsNil() throws {
         let payload = Data("""
         {
           "responseHeader": {"responseDesc": "Success", "responseCode": 0},

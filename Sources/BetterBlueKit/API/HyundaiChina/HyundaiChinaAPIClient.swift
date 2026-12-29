@@ -23,10 +23,10 @@ import FoundationNetworking
 // MARK: - China API Client
 
 /// Serves Hyundai China and Kia China, switching on `configuration.brand`.
-@MainActor
+@BetterBlueActor
 public final class HyundaiChinaAPIClient: CCSPPasswordClient, APIClientProtocol {
 
-    public override var apiName: String { brand == .kia ? "KiaChina" : "HyundaiChina" }
+    nonisolated public override var apiName: String { brand == .kia ? "KiaChina" : "HyundaiChina" }
 
     override var userAgent: String { "BlueLink/109 CFNetwork/3896.100.1.2.1 Darwin/27.0.0" }
 

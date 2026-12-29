@@ -23,22 +23,49 @@ struct LoggedContent {
 
 /// Base class for API clients providing shared HTTP request execution, logging, and error handling.
 /// Subclasses implement `APIClientProtocol` methods directly for their specific region/brand.
-@MainActor
+@BetterBlueActor
 open class APIClientBase {
-    public var configuration: APIClientConfiguration
-    public let urlSession: URLSession
+    private final class ConfigurationLock: @unchecked Sendable {
+        private let lock = NSLock()
+        private var value: APIClientConfiguration
+
+        init(_ initial: APIClientConfiguration) {
+            self.value = initial
+        }
+
+        func get() -> APIClientConfiguration {
+            lock.lock()
+            defer { lock.unlock() }
+            return value
+        }
+
+        func set(_ newValue: APIClientConfiguration) {
+            lock.lock()
+            defer { lock.unlock() }
+            value = newValue
+        }
+    }
+
+    private let configurationLock: ConfigurationLock
+
+    nonisolated public var configuration: APIClientConfiguration {
+        get { configurationLock.get() }
+        set { configurationLock.set(newValue) }
+    }
+
+    nonisolated public let urlSession: URLSession
 
     // Convenience accessors
-    public var username: String { configuration.username }
-    public var password: String { configuration.password }
-    public var pin: String { configuration.pin }
-    public var accountId: UUID { configuration.accountId }
-    public var region: Region { configuration.region }
-    public var brand: Brand { configuration.brand }
-    public var logSink: HTTPLogSink? { configuration.logSink }
+    nonisolated public var username: String { configuration.username }
+    nonisolated public var password: String { configuration.password }
+    nonisolated public var pin: String { configuration.pin }
+    nonisolated public var accountId: UUID { configuration.accountId }
+    nonisolated public var region: Region { configuration.region }
+    nonisolated public var brand: Brand { configuration.brand }
+    nonisolated public var logSink: HTTPLogSink? { configuration.logSink }
 
-    public init(configuration: APIClientConfiguration, urlSession: URLSession = .shared) {
-        self.configuration = configuration
+    nonisolated public init(configuration: APIClientConfiguration, urlSession: URLSession = .shared) {
+        self.configurationLock = ConfigurationLock(configuration)
         self.urlSession = urlSession
     }
 
@@ -354,7 +381,7 @@ open class APIClientBase {
 
     // MARK: - API Name (Override in subclass)
 
-    open var apiName: String { "APIClient" }
+    nonisolated open var apiName: String { "APIClient" }
 }
 
 // MARK: - Redaction Helpers
@@ -369,6 +396,10 @@ extension APIClientBase {
     }
 
     func captureStackTrace() -> String {
+        #if os(WASI)
+        return ""
+        #else
         Thread.callStackSymbols.prefix(10).joined(separator: "\n")
+        #endif
     }
 }

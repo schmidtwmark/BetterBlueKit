@@ -108,7 +108,7 @@ enum GenesisUSASampleJSON {
 
 // `.serialized` because the URLProtocol stub keeps process-wide state.
 @Suite("Genesis USA", .serialized)
-@MainActor
+@BetterBlueActor
 struct GenesisUSATests {
 
     private func configuration(brand: Brand) -> APIClientConfiguration {

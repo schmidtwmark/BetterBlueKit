@@ -1,0 +1,4 @@
+module CBetterBlueKit {
+    header "betterbluekit_c.h"
+    export *
+}

@@ -105,7 +105,7 @@ struct AuditRegressionTests {
     // MARK: - Canada PHEV gasRange
 
     @Test("Hyundai Canada PHEV parses gasRange using gasModeRange")
-    @MainActor
+    @BetterBlueActor
     func testCanadaPHEVGasRange() throws {
         let config = APIClientConfiguration(
             region: .canada,
@@ -159,7 +159,7 @@ struct AuditRegressionTests {
     // MARK: - Europe Parsing & Commands
 
     @Test("Europe CCS2 level-2 steering wheel heat, optional fields, and missing rangeUnit default")
-    @MainActor
+    @BetterBlueActor
     func testEuropeCCS2ParsingEdgeCases() throws {
         let config = APIClientConfiguration(
             region: .europe,
@@ -217,7 +217,7 @@ struct AuditRegressionTests {
     }
 
     @Test("Kia Europe legacy parses airControlOn and engineOn via shared Europe parser")
-    @MainActor
+    @BetterBlueActor
     func testKiaEuropeLegacyClimateAndEngine() throws {
         let config = APIClientConfiguration(
             region: .europe,
@@ -259,7 +259,7 @@ struct AuditRegressionTests {
     }
 
     @Test("Europe CCS2 startClimate encodes seat heat and ventilation levels")
-    @MainActor
+    @BetterBlueActor
     func testEuropeCCS2SeatClimateEncoding() {
         let config = APIClientConfiguration(
             region: .europe,
@@ -290,7 +290,7 @@ struct AuditRegressionTests {
     // MARK: - Kia USA 0% Battery & Unrecognized Error Code
 
     @Test("Kia USA preserves EVStatus at 0% battery and throws on unrecognized error codes")
-    @MainActor
+    @BetterBlueActor
     func testKiaUSAZeroBatteryAndErrors() throws {
         let config = APIClientConfiguration(
             region: .usa,
@@ -347,7 +347,7 @@ struct AuditRegressionTests {
     // MARK: - BetterBlue#135 Legacy EU Seat Heating & PR #57 Hardening
 
     @Test("Legacy EU startClimate uses heating1, omits unsupported keys, and encodes seatHeaterVentCMD with RHD swap (BetterBlue#135)")
-    @MainActor
+    @BetterBlueActor
     func testLegacyEUSeatClimateEncoding() {
         let config = APIClientConfiguration(
             region: .europe,
@@ -409,7 +409,7 @@ struct AuditRegressionTests {
     }
 
     @Test("CCS2 cable-connected unknown plug type and Charging.State + numeric epoch timestamp (PR #57)")
-    @MainActor
+    @BetterBlueActor
     func testCCS2CableStateAndChargingState() throws {
         let config = APIClientConfiguration(
             region: .europe,
@@ -496,7 +496,7 @@ struct AuditRegressionTests {
     }
 
     @Test("EuropeCCIRefresh coalesces concurrent calls and delivers rotation even on failure (PR #57)")
-    @MainActor
+    @BetterBlueActor
     func testEuropeCCIRefreshCoalescingAndRotation() async throws {
         let accountId = UUID()
         let key = EuropeCCIRefresh.Key(accountId: accountId, brand: .hyundai, refreshToken: "old-rt")
@@ -511,7 +511,7 @@ struct AuditRegressionTests {
         let clientA = NSObject()
         let clientB = NSObject()
 
-        let taskA = Task { @MainActor in
+        let taskA = Task { @BetterBlueActor in
             try await EuropeCCIRefresh.run(
                 for: key,
                 clientId: ObjectIdentifier(clientA),
@@ -525,7 +525,7 @@ struct AuditRegressionTests {
                 }
             )
         }
-        let taskB = Task { @MainActor in
+        let taskB = Task { @BetterBlueActor in
             try await EuropeCCIRefresh.run(
                 for: key,
                 clientId: ObjectIdentifier(clientB),
@@ -551,7 +551,7 @@ struct AuditRegressionTests {
     }
 
     @Test("Hyundai Canada uses clean SPA mobile app headers without browser portal headers (BetterBlue#113)")
-    @MainActor
+    @BetterBlueActor
     func testHyundaiCanadaAppHeaderProfile() {
         let config = APIClientConfiguration(
             region: .canada,

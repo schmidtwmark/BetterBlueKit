@@ -279,7 +279,7 @@ enum KiaUSAStatusSampleJSON {
 @Suite("Kia USA Status Parsing")
 struct KiaUSAStatusParsingTests {
 
-    @MainActor private func makeClient() -> KiaUSAAPIClient {
+    @BetterBlueActor private func makeClient() -> KiaUSAAPIClient {
         KiaUSAAPIClient(configuration: APIClientConfiguration(
             region: .usa, brand: .kia, username: "test@example.com",
             password: "password123", pin: "0000", accountId: UUID()
@@ -298,12 +298,12 @@ struct KiaUSAStatusParsingTests {
         )
     }
 
-    @MainActor private func parse(_ json: String) throws -> VehicleStatus {
+    @BetterBlueActor private func parse(_ json: String) throws -> VehicleStatus {
         try makeClient().parseVehicleStatusResponse(Data(json.utf8), for: makeVehicle())
     }
 
     @Test("Charging EV9 reports the charge rate and time remaining (issue #107)")
-    @MainActor func testEV9ChargingRateAndTime() throws {
+    @BetterBlueActor func testEV9ChargingRateAndTime() throws {
         let ev = try #require(try parse(KiaUSAStatusSampleJSON.ev9Charging).evStatus)
         #expect(ev.charging)
         #expect(ev.chargeSpeed == 11.3)
@@ -315,7 +315,7 @@ struct KiaUSAStatusParsingTests {
     }
 
     @Test("EV reporting fuelLevel 0 gets no phantom gas range (issue #107)")
-    @MainActor func testEVFuelLevelZeroHasNoGasRange() throws {
+    @BetterBlueActor func testEVFuelLevelZeroHasNoGasRange() throws {
         let charging = try parse(KiaUSAStatusSampleJSON.ev9Charging)
         #expect(charging.gasRange == nil)
         #expect(charging.evStatus != nil)
@@ -325,7 +325,7 @@ struct KiaUSAStatusParsingTests {
     }
 
     @Test("Car with a battery and a positive fuel level keeps its gas range")
-    @MainActor func testPHEVKeepsGasRange() throws {
+    @BetterBlueActor func testPHEVKeepsGasRange() throws {
         let status = try parse(KiaUSAStatusSampleJSON.phevWithFuel)
         let gas = try #require(status.gasRange)
         #expect(gas.percentage == 40)
@@ -334,7 +334,7 @@ struct KiaUSAStatusParsingTests {
     }
 
     @Test("PHEV that sends no fuel level reports no gas range")
-    @MainActor func testPHEVWithoutFuelLevel() throws {
+    @BetterBlueActor func testPHEVWithoutFuelLevel() throws {
         // `FuelRange` needs a percentage, so a range alone isn't enough.
         let status = try parse(KiaUSAStatusSampleJSON.niroPHEV)
         #expect(status.gasRange == nil)
@@ -342,7 +342,7 @@ struct KiaUSAStatusParsingTests {
     }
 
     @Test("Vehicle-list fuelType codes map to powertrains")
-    @MainActor func testKiaUSAFuelTypeCodes() {
+    @BetterBlueActor func testKiaUSAFuelTypeCodes() {
         #expect(KiaUSAAPIClient.kiaUSAFuelType(from: 4) == .electric) // Niro EV, EV6, EV9
         #expect(KiaUSAAPIClient.kiaUSAFuelType(from: 7) == .phev)     // 2018 Niro PHEV
         #expect(KiaUSAAPIClient.kiaUSAFuelType(from: 1) == .gas)      // Sportage
@@ -350,7 +350,7 @@ struct KiaUSAStatusParsingTests {
     }
 
     @Test("Unplugged EV9 reports no rate or ETA from the what-if estimates")
-    @MainActor func testEV9UnpluggedHasNoChargeTime() throws {
+    @BetterBlueActor func testEV9UnpluggedHasNoChargeTime() throws {
         let ev = try #require(try parse(KiaUSAStatusSampleJSON.ev9Unplugged).evStatus)
         #expect(!ev.charging)
         #expect(!ev.pluggedIn)
@@ -359,7 +359,7 @@ struct KiaUSAStatusParsingTests {
     }
 
     @Test("realTimePower only counts as a charge rate while charging, and never below 0")
-    @MainActor func testChargeRateGatedOnCharging() throws {
+    @BetterBlueActor func testChargeRateGatedOnCharging() throws {
         // Synthetic tweaks of real payloads.
         let idle = KiaUSAStatusSampleJSON.ev9Unplugged
             .replacingOccurrences(of: #""realTimePower": 0,"#, with: #""realTimePower": 3.2,"#)
@@ -373,7 +373,7 @@ struct KiaUSAStatusParsingTests {
     }
 
     @Test("Plugged-in EV6 that isn't charging reports no ETA")
-    @MainActor func testEV6PluggedNotCharging() throws {
+    @BetterBlueActor func testEV6PluggedNotCharging() throws {
         let status = try parse(KiaUSAStatusSampleJSON.ev6PluggedNotCharging)
         let ev = try #require(status.evStatus)
         #expect(!ev.charging)
@@ -384,7 +384,7 @@ struct KiaUSAStatusParsingTests {
     }
 
     @Test("Niro EV without realTimePower still reports time remaining")
-    @MainActor func testNiroEVChargingWithoutRealTimePower() throws {
+    @BetterBlueActor func testNiroEVChargingWithoutRealTimePower() throws {
         let ev = try #require(try parse(KiaUSAStatusSampleJSON.niroEVCharging).evStatus)
         #expect(ev.charging)
         #expect(ev.chargeSpeed == 0)
@@ -392,7 +392,7 @@ struct KiaUSAStatusParsingTests {
     }
 
     @Test("Gas car keeps its gas range")
-    @MainActor func testGasCarKeepsGasRange() throws {
+    @BetterBlueActor func testGasCarKeepsGasRange() throws {
         let status = try parse(KiaUSAStatusSampleJSON.gasCar)
         let gas = try #require(status.gasRange)
         #expect(gas.percentage == 61)
@@ -410,13 +410,13 @@ struct KiaUSAStatusParsingTests {
     }
 
     @Test("A single entry is the active session, whatever its type")
-    @MainActor func testSingleEntryIsUsed() throws {
+    @BetterBlueActor func testSingleEntryIsUsed() throws {
         #expect(remainingChargeMinutes(in: try entries([(4, 225)])) == 225)
         #expect(remainingChargeMinutes(in: try entries([(3, 95)])) == 95)
     }
 
     @Test("Several entries: take the type-4 session entry, never guess by array order")
-    @MainActor func testMultipleEntries() throws {
+    @BetterBlueActor func testMultipleEntries() throws {
         // Synthetic — no captured charging payload lists several entries.
         let withSession = try entries([(1, 20), (4, 75), (3, 120)])
         #expect(remainingChargeMinutes(in: withSession) == 75)
@@ -427,7 +427,7 @@ struct KiaUSAStatusParsingTests {
     }
 
     @Test("Missing or malformed remainChargeTime yields no ETA")
-    @MainActor func testMissingRemainChargeTime() throws {
+    @BetterBlueActor func testMissingRemainChargeTime() throws {
         #expect(remainingChargeMinutes(in: nil) == 0)
         #expect(remainingChargeMinutes(in: try entries([])) == 0)
         // The pre-fix parser read a flat `value`; every captured Kia USA

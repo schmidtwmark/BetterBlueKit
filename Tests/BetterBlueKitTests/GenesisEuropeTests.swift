@@ -19,7 +19,7 @@ import CryptoKit
 import Crypto
 #endif
 
-@MainActor
+@BetterBlueActor
 @Suite("Genesis Europe", .serialized)
 struct GenesisEuropeTests {
     private final class StubProtocol: URLProtocol, @unchecked Sendable {

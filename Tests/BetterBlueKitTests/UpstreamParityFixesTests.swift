@@ -66,7 +66,7 @@ struct EuCCS2FlagTests {
     }
 }
 
-@MainActor
+@BetterBlueActor
 @Suite("Canada errorCode classification")
 struct CanadaErrorCodeTests {
     private func makeClient() -> HyundaiCanadaAPIClient {
